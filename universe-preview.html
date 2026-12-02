@@ -3320,7 +3320,7 @@ document.head.appendChild(updAlertStyle);
 document.body.appendChild(updAlertBtn);
 updAlertBtn.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("cb", Date.now() + ""); location.replace(u.toString()); });
 /* the build stamp: "x-" + the md5 of this page file, stamped in by the publisher at publish time; blank before the first stamp means "unstamped" */
-const HUB_BUILD = "x-0b7dec90cc";
+const HUB_BUILD = "x-0e52c25121";
 /* the panel (Jonathan 2026-11-08): the Menu row opens it; the activate control and the online version list live inside */
 let updPanelOpen = false;
 function closeUpdPanel() { updPanelOpen = false; const el = $("updpanel"); if (el) el.style.display = "none"; }
@@ -22441,7 +22441,46 @@ function quantumTreeNorth(tx, ty, ts, ph, t) { /* THE NORTH TREES (CAVE build, J
   });
 }
 
+/* ============ PLAZA SNOWFALL (PREVIEW, Jonathan 2026-12-01 — "magical snow not too solid, kinda icy and transparent and smooth", in the plaza; WORLD-SPACE at his word the same night: "make it so snow doesnt follow camera" + "make it go side to side just a bit as it falls") ============
+   Falling snow over the plaza scene ONLY: drawPlazaSnow is called once, at the end of drawPlaza's scenery pass — over the buildings and the Christmas decor, under the players — and from no other scene painter, so interiors, the Shadow Planet, space and the dungeons stay snow-free. The snow lives in the WORLD, not on the screen: every flake owns a fixed world anchor spread over the whole outdoor world the Christmas decor dresses (WORLD_X0..WORLD.w across, -3100..WORLD.h down), and it is painted inside drawPlaza's normal camera transform at its world coordinates, exactly like every other piece of world decor — when the camera moves, the snow stays with the ground. Each flake falls through world space at 34..78 world units a second (wrapping over the world's full height) and sways JUST A BIT as it falls — a slow sinusoid of only 4..10 world units around its anchor column. The flakes are MAGICAL, not solid: each one is a radial gradient from a pale ice-blue centre (alpha just 0.14..0.38, gently shimmering) through a softer blue to fully transparent, with a tiny bright icy core — never a hard white disc. Motion runs on the raw frame clock (snowT, captured in drawPlaza before decorT can step it at graphics 1/4), so the fall and the sway are continuous at full frame rate — no jitter, no jumps. 14,000 flakes are spread over the outdoor world so roughly 100-160 are on screen at once; the painter culls to the camera view (plus a small margin) before drawing, so only visible flakes cost a gradient, and the flake table is built ONCE here from deterministic hashes — no per-frame allocation. Pure canvas weather: no image assets, no audio, no collision, no hitbox, no interaction, no spawn/path/layout changes, no presence fields and no state or network writes — every client computes the same snowfall from the same clock. */
+function snowHash(i, s) { const v = Math.sin(i * s) * 43758.5453; return v - Math.floor(v); }
+const SNOW_X0 = -6100, SNOW_X1 = 10940, SNOW_Y0 = -3100, SNOW_H = 10433; /* the outdoor world the Christmas decor dresses: WORLD_X0..WORLD.w across, the forest's north edge..WORLD.h down */
+const SNOW_FLAKES = []; /* [x: fixed world anchor column; y: fall offset over the world's height; r: core radius; sp: fall speed (world units/s); ph: sway phase; sw: sway width (world units — just a bit); al: peak centre alpha] — built once, never reallocated */
+for (let i = 0; i < 14000; i++) {
+  SNOW_FLAKES.push({
+    x: SNOW_X0 + snowHash(i, 12.9898) * (SNOW_X1 - SNOW_X0),
+    y: snowHash(i, 78.233) * SNOW_H,
+    r: 1.2 + snowHash(i, 37.719) * 2.2,
+    sp: 34 + snowHash(i, 11.135) * 44,
+    ph: snowHash(i, 53.317) * 6.2832,
+    sw: 4 + snowHash(i, 91.773) * 6,
+    al: 0.14 + snowHash(i, 27.413) * 0.24
+  });
+}
+function drawPlazaSnow(t) {
+  const vw = VW / SCALE, vh = VH / SCALE; /* the camera view, in world units */
+  const vx0 = camX - 46, vy0 = camY - 46, vx1 = camX + vw + 46, vy1 = camY + vh + 46; /* cull rect: the view plus one glow-width of margin */
+  const ts = t / 1000;
+  for (let i = 0; i < SNOW_FLAKES.length; i++) {
+    const f = SNOW_FLAKES[i];
+    let wy = SNOW_Y0 + ((f.y + ts * f.sp) % SNOW_H); if (wy < SNOW_Y0) wy += SNOW_H;
+    if (wy < vy0 || wy > vy1) continue;
+    const wx = f.x + Math.sin(ts * 0.5 + f.ph) * f.sw; /* the gentle side-to-side sway, around the flake's own world column */
+    if (wx < vx0 || wx > vx1) continue;
+    const a = f.al * (0.82 + 0.18 * Math.sin(ts * 0.9 + f.ph * 2)); /* the gentle shimmer */
+    const gr = f.r * 2.6;
+    const g = ctx.createRadialGradient(wx, wy, 0, wx, wy, gr);
+    g.addColorStop(0, "rgba(236,248,255," + a.toFixed(3) + ")");
+    g.addColorStop(0.45, "rgba(198,232,255," + (a * 0.55).toFixed(3) + ")");
+    g.addColorStop(1, "rgba(170,220,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(wx, wy, gr, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(246,252,255," + (a * 0.85).toFixed(3) + ")"; /* the tiny icy core */
+    ctx.beginPath(); ctx.arc(wx, wy, f.r * 0.55, 0, 7); ctx.fill();
+  }
+}
 function drawPlaza(t) {
+  const snowT = t; /* SNOWFALL: the raw frame clock, kept before decorT steps it below — the snow glides on real time at every graphics level */
   t = decorT(t); /* decorT: at graphics 1/4 the plaza's ambient decor (fountains, chasing bulbs, building glows, tree sparkle, spawn atom, fall leaves) steps at ~15fps — players and sync are drawn elsewhere with real time */
   ctx.save(); ctx.scale(SCALE, SCALE); ctx.translate(-camX, -camY);
   const CX = 1600, CY = 1010;
@@ -22706,6 +22745,7 @@ function drawPlaza(t) {
   ctx.fillText("▼ ENTER ▼", DOOR.x + DOOR.w / 2, DOOR.y + DOOR.h + 52);
   drawCastleArea(t); drawFishingShopBuilding(t); drawWoodShopBuilding(t); drawTreasureShopBuilding(t); drawSurfShopBuilding(t); drawLifeguardTower(t); /* BEACH EXPANSION: the Quantum Surf Shop's facade east of the Treasure Shop, and the lifeguard tower on the sand toward the water — painted with the buildings, over the ground, under the players */ drawSwordShopBuilding(t); drawArchShopBuilding(t); drawMagicShopBuilding(t); drawHouses(t); drawFurnBuilding(t); /* FOREST: the three weapon shops' facades paint with the buildings */ /* HOUSING (PREVIEW, 2026-11-07): the thirty open-wall houses and Quantum Furniture's facade — painted with the buildings, over the ground, under the players */ /* the Woodcutting Store's facade (2026-11-05) — painted with the buildings, over the ground, under the players */ /* the castle grounds (moat, island, drawbridge, keep) and the Fishing Shop's facade (PREVIEW, 2026-11-04) — painted with the buildings, over the ground, under the players */
   drawXmasPlaza(t); /* CHRISTMAS DECOR (see the block above drawPlaza): painted last in the plaza's ground/decor layer, over the buildings and their string lights, under the players */
+  drawPlazaSnow(snowT); /* SNOWFALL (see the block above drawPlaza): magical icy snow over the plaza view, painted with the scenery, under the players — plaza scene only */
   ctx.save(); ctx.font = "30px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffd76a"; ctx.fillText("⭐", BUILDING.x + BUILDING.w / 2, BUILDING.y - 18); ctx.restore(); /* the ARCADE's roof star, painted LAST in the ground layer (Jonathan 2026-11-08 — in front of the purple path in depth): it used to ride at the head of the arcade's own paint with the under-building shadow's translucent black (rgba(0,0,0,0.3)) still on the brush, so the glyph came out see-through and read as buried behind the castle road it stands over. Same spot (the building's centre line, 18 above its top), same 30px — now solid gold, over everything the ground layer paints, the purple path included */
   /* the Monster Shop's Dino is NOT painted here any more (Jonathan 2026-11-02): he rides frame()'s actor pass as a y-sorted pseudo-actor (monShopDinoState / drawMonShopDinoAt), so players layer in front of and behind him by their feet, the monster followers' own rule */
   ctx.restore();
