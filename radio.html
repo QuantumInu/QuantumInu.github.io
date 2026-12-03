@@ -114,7 +114,7 @@
         color: #03222e;
         box-shadow: 0 4px 22px rgba(34,211,238,.35);
       }
-      .btn:focus-visible, .chip:focus-visible, .hcell:focus-visible, .row:focus-visible, .pbtn:focus-visible, .genre-toggle:focus-visible, .np-close:focus-visible, .like-btn:focus-visible {
+      .btn:focus-visible, .chip:focus-visible, .hcell:focus-visible, .row:focus-visible, .pbtn:focus-visible, .genre-toggle:focus-visible, .np-close:focus-visible, .like-btn:focus-visible, .share-btn:focus-visible {
         outline: 2px solid var(--cyan); outline-offset: 2px;
       }
       /* ---------- genre menu (collapsible) ---------- */
@@ -301,6 +301,22 @@
       .like-btn:active { transform: scale(.92); }
       .like-btn .lheart { font-size: 12px; line-height: 1; }
       .like-btn.liked { color: var(--text); border-color: rgba(244,114,182,.45); }
+      /* ---------- per-track share (copies a #song-<slug> deep link) ---------- */
+      .share-btn {
+        appearance: none; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,.05);
+        border: 1px solid rgba(125,180,255,.18);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 5px 8px;
+        font: inherit; font-size: 12.5px; font-weight: 800;
+        line-height: 1;
+        flex: 0 0 auto;
+      }
+      .share-btn:active { transform: scale(.92); }
+      .share-btn svg { display: block; }
+      .share-btn.copied { color: var(--text); border-color: rgba(52,211,153,.55); }
       .empty {
         padding: 44px 20px; text-align: center; color: var(--muted);
         display: none;
@@ -809,6 +825,53 @@
       }
 
       /* ---------- artist tabs (Jonathan 2026-11-07): one tab per artist, NO All tab, and the station always opens on Phat Boi J. A tab filters the track list to that artist (the genre + search filters still apply on top). Playback's own rule lives in step() and the ended handler: after any other artist's song, the next song is always a Phat Boi J song. ---------- */
+      /* ---------- share: copy a link that opens the radio on this song ----------
+         Link form: <radio URL>#song-<slug>. Clicking the share button copies it;
+         opening it lands on that track and plays it (see landFromHash below). */
+      var SHARE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>';
+      function songLink(slug) { return location.origin + location.pathname + "#song-" + slug; }
+      function copySongLink(slug, btn) {
+        function done() {
+          if (!btn.isConnected) return;
+          var orig = btn.innerHTML;
+          btn.innerHTML = '<span aria-hidden="true">\u2713</span>';
+          btn.classList.add("copied");
+          setTimeout(function () { btn.innerHTML = orig; btn.classList.remove("copied"); }, 1200);
+        }
+        var url = songLink(slug);
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(done, done); }
+        else {
+          var ta = document.createElement("textarea");
+          ta.value = url; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          ta.remove(); done();
+        }
+      }
+      function landFromHash() {
+        var h = location.hash || "";
+        if (h.indexOf("#song-") !== 0) return;
+        var slug = h.slice(6);
+        var t = null;
+        TRACKS.forEach(function (x) { if (x.file === slug) t = x; });
+        if (!t) return;
+        // Make sure the track is actually in the displayed list: right artist
+        // tab, no genre/search filter hiding it.
+        if (state.genre !== "All") {
+          state.genre = "All";
+          chipsEl.querySelectorAll(".chip").forEach(function (c) {
+            c.setAttribute("aria-pressed", c.textContent === "All" ? "true" : "false");
+          });
+          document.getElementById("genreCurrent").textContent = "All genres";
+        }
+        if (state.query) { state.query = ""; searchEl.value = ""; }
+        if (state.artist !== t.artist) setArtist(t.artist); else render();
+        playFromList(t.id);
+        setTimeout(function () {
+          var row = rowsEl.querySelector('.row[data-id="' + t.id + '"]');
+          if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      }
+
       var artistTabsEl = document.getElementById("artistTabs");
       var ARTIST_ORDER = ["Phat Boi J", "Vital", "DJ Ken"];
       function setArtist(name) {
@@ -931,6 +994,19 @@
 
           var end = document.createElement("div");
           end.className = "r-end";
+          var share = document.createElement("button");
+          share.type = "button";
+          share.className = "share-btn";
+          share.dataset.slug = t.file;
+          share.setAttribute("aria-label", "Share " + t.title);
+          share.title = "Copy link to this song";
+          share.innerHTML = SHARE_SVG;
+          share.addEventListener("click", function (e) {
+            e.stopPropagation();
+            copySongLink(t.file, share);
+          });
+          share.addEventListener("keydown", function (e) { e.stopPropagation(); });
+          end.appendChild(share);
           var like = document.createElement("button");
           like.type = "button";
           like.className = "like-btn";
@@ -1453,6 +1529,8 @@
 
       render();
       loadLikeCounts();
+      landFromHash();
+      window.addEventListener("hashchange", landFromHash);
     </script>
   </body>
 </html>
