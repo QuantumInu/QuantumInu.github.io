@@ -110,7 +110,7 @@
         color: #03222e;
         box-shadow: 0 4px 22px rgba(34,211,238,.35);
       }
-      .btn:focus-visible, .chip:focus-visible, .genre-toggle:focus-visible, .like-btn:focus-visible, .sort-btn:focus-visible, .game-cover:focus-visible {
+      .btn:focus-visible, .chip:focus-visible, .genre-toggle:focus-visible, .like-btn:focus-visible, .share-btn:focus-visible, .sort-btn:focus-visible, .game-cover:focus-visible {
         outline: 2px solid var(--cyan); outline-offset: 2px;
       }
       .sort-btn {
@@ -249,11 +249,29 @@
         font-variant-numeric: tabular-nums;
         line-height: 1;
         flex: 0 0 auto;
-        margin-left: auto;
       }
       .like-btn:active { transform: scale(.92); }
       .like-btn .lheart { font-size: 13px; line-height: 1; }
       .like-btn.liked { color: var(--text); border-color: rgba(244,114,182,.45); }
+      /* ---------- per-game share (copies a #game-<key> deep link) ---------- */
+      .share-btn {
+        appearance: none; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,.05);
+        border: 1px solid rgba(125,180,255,.18);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 5px 8px;
+        font: inherit; font-size: 12.5px; font-weight: 800;
+        line-height: 1;
+        flex: 0 0 auto;
+        margin-left: auto;
+      }
+      .share-btn:active { transform: scale(.92); }
+      .share-btn svg { display: block; }
+      .share-btn.copied { color: var(--text); border-color: rgba(52,211,153,.55); }
+      /* card a shared link landed on */
+      .game-card.landed { border-color: rgba(34,211,238,.75); box-shadow: 0 0 0 1px rgba(34,211,238,.45), 0 0 24px rgba(34,211,238,.25); }
       .empty {
         padding: 44px 20px; text-align: center; color: var(--muted);
         background: var(--panel);
@@ -446,6 +464,54 @@
         });
       }
 
+      /* ---------- share: copy a link that opens the arcade on this game ----------
+         Link form: <arcade URL>#game-<key>. Clicking the share button copies it;
+         opening it lands on that game (see landFromHash below). */
+      var SHARE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>';
+      function gameLink(key) { return location.origin + location.pathname + "#game-" + key; }
+      function copyGameLink(key, btn) {
+        function done() {
+          if (!btn.isConnected) return;
+          var orig = btn.innerHTML;
+          btn.innerHTML = '<span aria-hidden="true">✓</span>';
+          btn.classList.add("copied");
+          setTimeout(function () { btn.innerHTML = orig; btn.classList.remove("copied"); }, 1200);
+        }
+        var url = gameLink(key);
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(done, done); }
+        else {
+          var ta = document.createElement("textarea");
+          ta.value = url; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          ta.remove(); done();
+        }
+      }
+      function landFromHash() {
+        var h = location.hash || "";
+        if (h.indexOf("#game-") !== 0) return;
+        var key = h.slice(6);
+        var g = null;
+        GAMES.forEach(function (x) { if (x.key === key) g = x; });
+        if (!g) return;
+        // Make sure the game is actually in the displayed list: no category
+        // or search filter hiding it.
+        if (state.category !== "All") {
+          state.category = "All";
+          chipsEl.querySelectorAll(".chip").forEach(function (c) {
+            c.setAttribute("aria-pressed", c.textContent === "All" ? "true" : "false");
+          });
+          document.getElementById("genreCurrent").textContent = "All categories";
+        }
+        if (state.query) { state.query = ""; searchEl.value = ""; }
+        render();
+        var card = libraryEl.querySelector('.game-card[data-key="' + key + '"]');
+        if (card) {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.classList.add("landed");
+          setTimeout(function () { card.classList.remove("landed"); }, 2500);
+        }
+      }
+
       /* ---------- categories / chips ---------- */
       var categories = ["All"];
       GAMES.forEach(function (g) { if (categories.indexOf(g.category) === -1) categories.push(g.category); });
@@ -510,6 +576,7 @@
         list.forEach(function (g) {
           var card = document.createElement("article");
           card.className = "game-card";
+          card.dataset.key = g.key;
 
           var cover = document.createElement("a");
           cover.className = "game-cover";
@@ -550,6 +617,19 @@
           play.rel = "noopener";
           play.innerHTML = "▶ " + g.play + ' <span class="ext" aria-hidden="true">↗</span>';
 
+          var share = document.createElement("button");
+          share.type = "button";
+          share.className = "share-btn";
+          share.dataset.key = g.key;
+          share.setAttribute("aria-label", "Share " + g.title);
+          share.title = "Copy link to this game";
+          share.innerHTML = SHARE_SVG;
+          share.addEventListener("click", function (e) {
+            e.stopPropagation();
+            copyGameLink(g.key, share);
+          });
+          share.addEventListener("keydown", function (e) { e.stopPropagation(); });
+
           var like = document.createElement("button");
           like.type = "button";
           like.className = "like-btn";
@@ -567,6 +647,7 @@
           currentLikeBtns[g.key] = like;
 
           actions.appendChild(play);
+          actions.appendChild(share);
           actions.appendChild(like);
 
           body.appendChild(head);
@@ -684,6 +765,8 @@
 
       render();
       loadLikeCounts();
+      landFromHash();
+      window.addEventListener("hashchange", landFromHash);
     </script>
   </body>
 </html>
