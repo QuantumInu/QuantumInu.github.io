@@ -3321,7 +3321,7 @@ document.head.appendChild(updAlertStyle);
 document.body.appendChild(updAlertBtn);
 updAlertBtn.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("cb", Date.now() + ""); location.replace(u.toString()); });
 /* the build stamp: "x-" + the md5 of this page file, stamped in by the publisher at publish time; blank before the first stamp means "unstamped" */
-const HUB_BUILD = "x-0e2699e091";
+const HUB_BUILD = "x-be3b50751f";
 /* the panel (Jonathan 2026-11-08): the Menu row opens it; the activate control and the online version list live inside */
 let updPanelOpen = false;
 function closeUpdPanel() { updPanelOpen = false; const el = $("updpanel"); if (el) el.style.display = "none"; }
@@ -13801,8 +13801,8 @@ function hrcFocusRect() {
    exactly as the pool shooter writes the shot. Captured pieces ride the
    record (capBy1 = taken by the bottom seat, capBy0 = by the top seat)
    and paint as racks beside the board, like the pool sunk-ball racks.
-   Chess: full legal moves with castling and auto-queen promotion (no en
-   passant in this build). Checkers: American rules — captures are
+   Chess: full legal moves with castling, en passant and auto-queen
+   promotion. Checkers: American rules — captures are
    mandatory, jumps chain, men king on the far row. */
 const CHTABLES = ["chs1", "chk1", "chk2", "chs2"];
 const CHKINDS = ["chess", "checkers", "checkers", "chess"];
@@ -13934,7 +13934,9 @@ function chAttacked(a, sq, by) {
   }
   return false;
 }
-function chPseudo(a, color, castle) {
+/* the record's en-passant target: the square behind a pawn that just double-stepped, or -1 (records written before en passant carried no ep field) */
+function chEpOf(st) { return (st && st.ep !== undefined && st.ep !== null) ? st.ep : -1; }
+function chPseudo(a, color, castle, ep) {
   const moves = [], foe = color === "w" ? "b" : "w";
   const dir = color === "w" ? -1 : 1, homeRow = color === "w" ? 6 : 1, lastRow = color === "w" ? 0 : 7;
   for (let i = 0; i < 64; i++) {
@@ -13945,6 +13947,7 @@ function chPseudo(a, color, castle) {
       const one = i + dir * 8;
       if (one >= 0 && one < 64 && a[one] === "..") { push(one); const two = i + dir * 16; if (r === homeRow && a[two] === "..") push(two); }
       for (const dc of [-1, 1]) { const cc = c + dc, to = i + dir * 8 + dc; if (cc >= 0 && cc < 8 && to >= 0 && to < 64 && a[to] !== ".." && a[to][0] === foe) push(to); }
+      if (ep !== undefined && ep !== null && ep >= 0) for (const dc of [-1, 1]) { const cc = c + dc, to = i + dir * 8 + dc; if (cc >= 0 && cc < 8 && to === ep && a[to] === ".." && a[i + dc] === foe + "P") push(to, i + dc); } /* en passant: land on the empty target square; the taken pawn stands beside the capturer, so cap = ITS square, not the destination */
     } else if (kind === "N" || kind === "K") {
       const offs = kind === "N" ? [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]] : [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
       for (const [dr, dc] of offs) { const rr2 = r + dr, cc = c + dc; if (rr2 < 0 || rr2 > 7 || cc < 0 || cc > 7) continue; const to = rr2 * 8 + cc; if (a[to] === ".." || a[to][0] === foe) push(to); }
@@ -13984,10 +13987,10 @@ function chApply(a, mv, color) {
   if (mv.castle === "Q") { const base = color === "w" ? 60 : 4; b[base - 1] = color + "R"; b[base - 4] = ".."; }
   return { board: b, cap };
 }
-function chLegal(a, color, castle) {
+function chLegal(a, color, castle, ep) {
   const foe = color === "w" ? "b" : "w";
-  return chPseudo(a, color, castle).filter(mv => {
-    const { board } = chApply(a, mv, color);
+  return chPseudo(a, color, castle, ep).filter(mv => {
+    const { board } = chApply(a, mv, color); /* chApply clears mv.cap, so an en-passant simulation removes BOTH pawns — the king test sees the real board and the two-pawns-off-the-rank pin is rejected */
     const k = board.indexOf(color + "K");
     return k >= 0 && !chAttacked(board, k, foe);
   });
@@ -14039,10 +14042,11 @@ function chDoMove(t, mv) {
     if (mv.cap === 63) castle.wK = 0; if (mv.cap === 56) castle.wQ = 0;
     if (mv.cap === 7) castle.bK = 0; if (mv.cap === 0) castle.bQ = 0;
     const foe = myColor === "w" ? "b" : "w";
-    const foeMoves = chLegal(res.board, foe, castle);
+    const newEp = (moved[1] === "P" && Math.abs(mv.to - mv.from) === 16) ? (mv.from + mv.to) / 2 : -1; /* a double-step arms en passant for the reply move only; anything else clears it */
+    const foeMoves = chLegal(res.board, foe, castle, newEp);
     const foeKing = res.board.indexOf(foe + "K");
     const inChk = foeKing >= 0 && chAttacked(res.board, foeKing, myColor);
-    upd.board = res.board.join(""); upd.castle = castle; upd.capBy1 = capBy1; upd.capBy0 = capBy0; upd.check = inChk ? 1 : 0;
+    upd.board = res.board.join(""); upd.castle = castle; upd.ep = newEp; upd.capBy1 = capBy1; upd.capBy0 = capBy0; upd.check = inChk ? 1 : 0;
     if (!foeMoves.length) {
       const pot = st.pot != null ? st.pot : ((st.seats[0] && st.seats[0].bet) || 0) + ((st.seats[1] && st.seats[1].bet) || 0); /* a vs-PC game carries its pot (2x the stake) on the record */
       upd.phase = "done"; upd.doneTs = Date.now();
@@ -14079,8 +14083,8 @@ function chDoMove(t, mv) {
 
 /* ---- vs the computer (Jonathan 2026-10-31): the seated player's client plays the empty side with the board's own engines, mirroring the pool hall's ph vs-PC — the record carries mode "pc" and pot = 2x the stake; a win settles the pot through the normal results path, a loss just loses the stake (already charged at bet time) ---- */
 let chPcThink = [0, 0, 0, 0];
-function chPcPickChess(a, color, castle) {
-  const ms = chLegal(a, color, castle); if (!ms.length) return null;
+function chPcPickChess(a, color, castle, ep) {
+  const ms = chLegal(a, color, castle, ep); if (!ms.length) return null;
   const val = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
   let best = -1, pick = ms[0];
   for (const mv of ms) {
@@ -14111,7 +14115,7 @@ function chDoPcMove(t) {
   const capBy1 = (st.capBy1 || []).slice(), capBy0 = (st.capBy0 || []).slice();
   const upd = {};
   if (kind === "chess") {
-    const mv = chPcPickChess(a, pcColor, st.castle); if (!mv) return;
+    const mv = chPcPickChess(a, pcColor, st.castle, chEpOf(st)); if (!mv) return;
     const res = chApply(a, mv, pcColor);
     if (res.cap !== "..") (pcSeat === 1 ? capBy1 : capBy0).push(res.cap);
     const castle = Object.assign({}, st.castle || { wK: 1, wQ: 1, bK: 1, bQ: 1 });
@@ -14124,10 +14128,11 @@ function chDoPcMove(t) {
     if (mv.cap === 63) castle.wK = 0; if (mv.cap === 56) castle.wQ = 0;
     if (mv.cap === 7) castle.bK = 0; if (mv.cap === 0) castle.bQ = 0;
     const foe = pcColor === "w" ? "b" : "w";
-    const foeMoves = chLegal(res.board, foe, castle);
+    const newEp = (moved[1] === "P" && Math.abs(mv.to - mv.from) === 16) ? (mv.from + mv.to) / 2 : -1; /* same en-passant arming as the human move writer */
+    const foeMoves = chLegal(res.board, foe, castle, newEp);
     const foeKing = res.board.indexOf(foe + "K");
     const inChk = foeKing >= 0 && chAttacked(res.board, foeKing, pcColor);
-    upd.board = res.board.join(""); upd.castle = castle; upd.capBy1 = capBy1; upd.capBy0 = capBy0; upd.check = inChk ? 1 : 0;
+    upd.board = res.board.join(""); upd.castle = castle; upd.ep = newEp; upd.capBy1 = capBy1; upd.capBy0 = capBy0; upd.check = inChk ? 1 : 0;
     if (!foeMoves.length) {
       const pot = st.pot != null ? st.pot : ((st.seats[0] && st.seats[0].bet) || 0) + ((st.seats[1] && st.seats[1].bet) || 0);
       upd.phase = "done"; upd.doneTs = Date.now();
@@ -14177,7 +14182,7 @@ function chessHostTick() {
         const s0 = seats[0], s1 = seats[1];
         if (s0.rdy && s1.rdy && s0.bet > 0 && s0.bet === s1.bet) {
           const kind = CHKINDS[t];
-          tblUpd(key, { phase: "play", mode: null, pot: null, board: kind === "chess" ? chInitChess() : chInitCheckers(), turn: 1, capBy1: [], capBy0: [], castle: { wK: 1, wQ: 1, bK: 1, bQ: 1 }, chain: -1, check: 0, winner: -1, results: null, startTs: now });
+          tblUpd(key, { phase: "play", mode: null, pot: null, board: kind === "chess" ? chInitChess() : chInitCheckers(), turn: 1, capBy1: [], capBy0: [], castle: { wK: 1, wQ: 1, bK: 1, bQ: 1 }, chain: -1, ep: -1, check: 0, winner: -1, results: null, startTs: now });
         }
       } else if (fresh.length === 1) {
         const s0 = seats[fresh[0]];
@@ -14186,7 +14191,7 @@ function chessHostTick() {
           const os = seats[1 - fresh[0]];
           if (os && os.bet > 0) { writeClaim(claimUid(os), rfKeyFor(key, st, 1 - fresh[0]), os.bet, "↩️ Bet returned"); tblUpd(key + "/seats/" + (1 - fresh[0]), { bet: 0, rdy: false }); } /* a sleeper's stake in the other chair was never in this pot (never-lose net): hand it back through the rf claim and clear the seat's bet as the vs-PC game starts, so no result row or recycle can settle or zero it */
           const kind = CHKINDS[t];
-          tblUpd(key, { phase: "play", mode: "pc", pot: s0.bet * 2, board: kind === "chess" ? chInitChess() : chInitCheckers(), turn: 1, capBy1: [], capBy0: [], castle: { wK: 1, wQ: 1, bK: 1, bQ: 1 }, chain: -1, check: 0, winner: -1, results: null, startTs: now });
+          tblUpd(key, { phase: "play", mode: "pc", pot: s0.bet * 2, board: kind === "chess" ? chInitChess() : chInitCheckers(), turn: 1, capBy1: [], capBy0: [], castle: { wK: 1, wQ: 1, bK: 1, bQ: 1 }, chain: -1, ep: -1, check: 0, winner: -1, results: null, startTs: now });
         }
       }
     } else if (st.phase === "play") {
@@ -15144,7 +15149,7 @@ function drawChessBoard(ti) {
     if (st.phase === "play" && st.turn === chSeatI) {
       /* move input: tap one of my pieces, then a lit target square */
       const myColor = kind === "chess" ? (chSeatI === 1 ? "w" : "b") : (chSeatI === 1 ? "r" : "b");
-      const legal = kind === "chess" ? chLegal(a, myColor, st.castle) : ckMovesFor(a, myColor, (st.chain === undefined || st.chain === null) ? -1 : st.chain);
+      const legal = kind === "chess" ? chLegal(a, myColor, st.castle, chEpOf(st)) : ckMovesFor(a, myColor, (st.chain === undefined || st.chain === null) ? -1 : st.chain);
       const froms = [...new Set(legal.map(mv => mv.from))];
       if (chSel >= 0 && !froms.includes(chSel)) chSel = -1;
       for (const f of froms) {
