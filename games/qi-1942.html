@@ -1,0 +1,1633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the artifact's routes and 404s. -->
+    <link rel="icon" href="data:," />
+    <title>QI Sticker 1942</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page-bg: #04040f;
+        --page-ink: #f4f2ff;
+        --page-ink-dim: #a9abd0;
+        --gold: #f5c542;
+        --gold-hi: #ffe89a;
+        --gold-deep: #b8860b;
+        --atom: #6fd3ff;
+        --panel: #0b0b22;
+        --tile-border: #3d3d75;
+        --btn-bg: #26265c;
+        --btn-ink: #f2f0ff;
+        --danger: #ff5d73;
+        --good: #7dffb0;
+        --overlay-bg: rgba(5, 5, 20, 0.78);
+        --card-bg: #17173a;
+        --card-ink: #f4f2ff;
+        --card-dim: #a9abd0;
+        --chip-bg: #141433;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --chip-bg: #10102c;
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { overscroll-behavior: none; height: 100%; }
+      html { overflow: hidden; }
+      body {
+        margin: 0;
+        height: 100dvh; max-height: 100dvh; overflow: hidden;
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        /* the galaxy: nebula clouds in deep-space blue and violet
+           over a near-black sky, fixed so it holds still as the
+           page scrolls */
+        background:
+          radial-gradient(ellipse 85% 55% at 15% 6%, rgba(96, 64, 196, .42), rgba(96, 64, 196, 0) 62%),
+          radial-gradient(ellipse 75% 50% at 88% 22%, rgba(28, 92, 168, .38), rgba(28, 92, 168, 0) 62%),
+          radial-gradient(ellipse 65% 45% at 80% 80%, rgba(150, 44, 128, .25), rgba(150, 44, 128, 0) 65%),
+          radial-gradient(ellipse 55% 40% at 20% 90%, rgba(18, 128, 152, .20), rgba(18, 128, 152, 0) 62%),
+          linear-gradient(180deg, #08082a 0%, #04040f 100%);
+        background-attachment: fixed;
+        color: var(--page-ink);
+        touch-action: manipulation;
+        min-height: 100dvh;
+      }
+      body::before {
+        content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+        background:
+          radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.95) 50%, transparent 51%),
+          radial-gradient(1px 1px at 68% 12%, rgba(255,255,255,.75) 50%, transparent 51%),
+          radial-gradient(1.2px 1.2px at 84% 38%, rgba(255,255,255,.85) 50%, transparent 51%),
+          radial-gradient(1px 1px at 32% 64%, rgba(255,255,255,.65) 50%, transparent 51%),
+          radial-gradient(1.4px 1.4px at 52% 84%, rgba(255,255,255,.8) 50%, transparent 51%),
+          radial-gradient(1px 1px at 92% 78%, rgba(255,255,255,.65) 50%, transparent 51%),
+          radial-gradient(1px 1px at 6% 88%, rgba(255,255,255,.6) 50%, transparent 51%),
+          radial-gradient(1.2px 1.2px at 44% 40%, rgba(255,255,255,.55) 50%, transparent 51%),
+          radial-gradient(1px 1px at 24% 8%, rgba(207,210,255,.8) 50%, transparent 51%),
+          radial-gradient(1.6px 1.6px at 58% 30%, rgba(255,232,154,.85) 50%, transparent 51%),
+          radial-gradient(1px 1px at 76% 58%, rgba(255,255,255,.7) 50%, transparent 51%),
+          radial-gradient(1.3px 1.3px at 38% 92%, rgba(207,210,255,.7) 50%, transparent 51%),
+          radial-gradient(1px 1px at 95% 8%, rgba(255,255,255,.75) 50%, transparent 51%),
+          radial-gradient(1px 1px at 4% 46%, rgba(255,255,255,.6) 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 63% 72%, rgba(167,216,255,.8) 50%, transparent 51%),
+          radial-gradient(1px 1px at 88% 94%, rgba(255,255,255,.6) 50%, transparent 51%),
+          radial-gradient(1.2px 1.2px at 16% 70%, rgba(255,255,255,.55) 50%, transparent 51%),
+          radial-gradient(1px 1px at 48% 16%, rgba(255,255,255,.65) 50%, transparent 51%);
+        opacity: .9;
+      }
+      /* extra top room so the "Back to Quantum Official" badge on the
+         site never sits on top of the title. The wrap is a flex column
+         locked to the exact visible viewport height (100dvh, refined
+         by fitBoard() from visualViewport) so the title, HUD, board
+         and buttons underneath ALWAYS fit inside the phone screen —
+         no scrolling and nothing cut off at the bottom. */
+      .wrap {
+        position: relative; z-index: 1; max-width: 620px; margin: 0 auto;
+        padding: 52px 12px 12px;
+        height: 100dvh; max-height: 100dvh; overflow: hidden;
+        display: flex; flex-direction: column; align-items: stretch;
+      }
+      /* short phone screens: claw back vertical room for the board */
+      @media (max-height: 760px) {
+        .wrap { padding-top: 30px; padding-bottom: 8px; }
+        h1.title { margin-bottom: 7px; }
+        .hud { margin-bottom: 6px; }
+        .ctl-row { margin-bottom: 7px; }
+        .under { margin-top: 8px; }
+      }
+      @media (max-height: 620px) {
+        .wrap { padding-top: 14px; padding-bottom: 6px; }
+        h1.title { font-size: 19px; margin-bottom: 5px; }
+        .stat { padding: 4px 4px 5px; }
+        .stat .val { font-size: 17px; }
+        .mini-btn { min-height: 32px; }
+      }
+      h1.title {
+        font-family: "Cinzel", serif; font-weight: 800; letter-spacing: .05em;
+        font-size: clamp(21px, 5.6vw, 30px); text-align: center; margin: 2px 0 12px;
+      }
+      h1.title .star { color: var(--gold); }
+
+      .hud { display: flex; gap: 8px; align-items: stretch; margin: 0 auto 8px; max-width: 460px; width: 100%; flex: none; }
+      h1.title, .ctl-row, .under, .hint { flex: none; }
+      .stat {
+        flex: 1; background: var(--chip-bg); border: 1.5px solid var(--tile-border);
+        border-radius: 12px; padding: 6px 4px 7px; text-align: center; min-width: 0;
+      }
+      .stat .lab { display: block; font-size: 10px; font-weight: 800; letter-spacing: .14em; color: var(--page-ink-dim); text-transform: uppercase; }
+      .stat .val { display: block; font-family: "Cinzel", serif; font-weight: 800; font-size: 21px; line-height: 1.15; color: var(--page-ink); }
+      .stat .val.planes { color: var(--gold); letter-spacing: .14em; font-size: 15px; line-height: 1.6; }
+      @media (prefers-color-scheme: light) { .stat .val { color: #f4f2ff; } .stat .lab { color: #a9abd0; } }
+      .ctl-row { display: flex; gap: 8px; margin: 0 auto 10px; max-width: 460px; width: 100%; }
+      .mini-btn {
+        flex: 1; min-height: 38px; border: 1.5px solid var(--tile-border); background: var(--btn-bg); color: var(--btn-ink);
+        border-radius: 12px; font-family: "Nunito", sans-serif; font-weight: 800; font-size: 12px;
+        letter-spacing: .04em; padding: 0 11px; cursor: pointer; white-space: nowrap;
+      }
+      .mini-btn:active { transform: translateY(1px); }
+
+      .board-frame {
+        position: relative; margin: 0 auto;
+        /* pre-JS fallback: leave room for the title, HUD and buttons so
+           the whole game fits the viewport height; fitBoard() in the
+           script then sizes the frame exactly to the space left.
+           100svh is the smallest (fully-chromed) viewport height, so
+           even before JS runs the board can never overflow a phone. */
+        width: min(420px, calc(100vw - 24px), calc((100svh - 268px) * 420 / 640));
+        max-width: calc(100vw - 24px);
+        flex: 0 1 auto; min-height: 0;
+        aspect-ratio: 420 / 640;
+        background: var(--panel); border: 2px solid var(--tile-border);
+        border-radius: 16px; overflow: hidden;
+        box-shadow: 0 12px 32px rgba(3, 3, 18, .35);
+      }
+      canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      .loop-btn {
+        position: absolute; right: 10px; bottom: 10px; z-index: 3;
+        min-width: 64px; min-height: 48px; padding: 8px 12px;
+        border: 1.5px solid var(--gold-deep); border-radius: 999px;
+        background: rgba(23, 23, 58, .82); color: var(--gold-hi);
+        font-family: "Nunito", sans-serif; font-weight: 900; font-size: 13px; letter-spacing: .06em;
+        cursor: pointer;
+      }
+      .loop-btn:active { transform: translateY(1px); background: var(--gold); color: #241a00; }
+      .loop-btn:disabled { opacity: .38; cursor: default; }
+      .flash {
+        position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none;
+        font-family: "Cinzel", serif; font-weight: 800; letter-spacing: .06em;
+        font-size: clamp(20px, 6vw, 30px); color: var(--gold-hi);
+        text-shadow: 0 2px 14px rgba(0,0,0,.65); opacity: 0; z-index: 2;
+      }
+      .flash.show { animation: flashPop 1.15s ease-out forwards; }
+      @keyframes flashPop {
+        0% { opacity: 0; transform: scale(.8); }
+        14% { opacity: 1; transform: scale(1.06); }
+        26% { transform: scale(1); }
+        78% { opacity: 1; }
+        100% { opacity: 0; transform: scale(1); }
+      }
+      @media (prefers-reduced-motion: reduce) { .flash.show { animation-duration: .01s; } }
+      .veil {
+        position: absolute; inset: 0; display: none; flex-direction: column; gap: 6px;
+        align-items: center; justify-content: center; text-align: center; padding: 20px;
+        background: rgba(5, 5, 22, .58); color: #f4f2ff; cursor: pointer; z-index: 4;
+      }
+      .veil.show { display: flex; }
+      .veil .vt { font-family: "Cinzel", serif; font-weight: 800; font-size: clamp(22px, 6vw, 30px); letter-spacing: .05em; }
+      .veil .vs { font-weight: 700; color: #c9cbf0; font-size: 14px; }
+
+      .under { display: flex; gap: 8px; margin: 12px auto 0; max-width: 460px; width: 100%; }
+      .new-btn {
+        flex: 1; border: 1.5px solid var(--gold-deep); background: var(--btn-bg); color: var(--gold-hi);
+        border-radius: 12px; font-family: "Nunito", sans-serif; font-weight: 900; font-size: 12.5px;
+        letter-spacing: .05em; padding: 11px 4px; cursor: pointer; white-space: nowrap;
+      }
+      .new-btn:active { transform: translateY(1px); background: var(--gold); color: #241a00; }
+      .like-btn {
+        border: 1.5px solid var(--tile-border); background: var(--btn-bg); color: var(--btn-ink);
+        border-radius: 12px; font-family: "Nunito", sans-serif; font-weight: 900; font-size: 14px;
+        padding: 10px 16px; cursor: pointer; white-space: nowrap;
+      }
+      .like-btn:active { transform: translateY(1px); }
+      .like-btn .like-count { margin-left: 5px; color: var(--gold-hi); }
+      .hint { font-size: 12.5px; font-weight: 700; color: var(--page-ink-dim); text-align: center; margin: 12px 0 0; }
+      @media (hover: none), (max-width: 760px) { .hint { display: none; } }
+
+      /* overlays */
+      .overlay { position: fixed; inset: 0; height: 100dvh; z-index: 40; display: none; align-items: center; justify-content: center; background: var(--overlay-bg); padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+      .overlay.open { display: flex; }
+      .card {
+        background: var(--card-bg); color: var(--card-ink); border: 1.5px solid var(--tile-border);
+        border-radius: 18px; padding: 22px 20px; width: 100%; max-width: 430px;
+        max-height: calc(100dvh - 24px); overflow-y: auto; box-shadow: 0 18px 50px rgba(0,0,0,.5);
+      }
+      .card h2 { font-family: "Cinzel", serif; font-weight: 800; letter-spacing: .05em; margin: 0 0 4px; font-size: 24px; text-align: center; }
+      .card .sub { text-align: center; color: var(--card-dim); font-weight: 700; font-size: 13.5px; margin: 0 0 14px; }
+      .howto { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 9px; }
+      .howto li { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; font-size: 14.5px; line-height: 1.35; }
+      .howto .mk { color: var(--gold); font-size: 13px; line-height: 1.5; flex: none; }
+      .legend { display: flex; justify-content: space-between; gap: 4px; margin: 0 0 16px; }
+      .legend .lg { flex: 1; text-align: center; }
+      .legend img {
+        width: 100%; max-width: 52px; aspect-ratio: 300 / 336; object-fit: cover; display: block; margin: 0 auto;
+        border-radius: 7px; border: 3px solid var(--gold-deep); background: #23234d;
+      }
+      .big-btn {
+        display: block; width: 100%; border: none; cursor: pointer; border-radius: 14px;
+        background: var(--gold); color: #241a00; font-family: "Cinzel", serif; font-weight: 800;
+        font-size: 17px; letter-spacing: .05em; padding: 13px 10px;
+      }
+      .big-btn:active { transform: translateY(1px); }
+      .ghost-btn {
+        display: block; width: 100%; border: 1.5px solid var(--tile-border); cursor: pointer; border-radius: 14px;
+        background: var(--btn-bg); color: var(--btn-ink); font-family: "Nunito", sans-serif; font-weight: 800;
+        font-size: 14px; padding: 11px 10px; margin-top: 9px;
+      }
+      .final-score { text-align: center; margin: 2px 0 12px; }
+      .final-score .fs-num { font-family: "Cinzel", serif; font-weight: 800; font-size: 44px; line-height: 1; color: var(--gold-hi); }
+      .final-score .fs-lab { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--card-dim); }
+      .final-stats { display: flex; justify-content: center; gap: 16px; font-weight: 800; font-size: 13.5px; color: var(--card-dim); margin-bottom: 14px; flex-wrap: wrap; }
+      .final-stats b { color: var(--card-ink); }
+      .new-best { text-align: center; color: var(--good); font-weight: 900; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: -6px 0 12px; display: none; }
+      .lb-form { display: flex; gap: 8px; margin-bottom: 6px; }
+      .lb-form input {
+        flex: 1; min-width: 0; border: 1.5px solid var(--tile-border); border-radius: 12px;
+        background: #0d0d28; color: #f4f2ff; font-family: "Nunito", sans-serif; font-weight: 700;
+        font-size: 15px; padding: 10px 12px;
+      }
+      .lb-form input::placeholder { color: #6d6f9a; }
+      .lb-form button {
+        border: none; border-radius: 12px; background: var(--gold); color: #241a00; cursor: pointer;
+        font-family: "Nunito", sans-serif; font-weight: 900; font-size: 14px; padding: 10px 14px; white-space: nowrap;
+      }
+      .lb-form button:disabled { opacity: .55; cursor: default; }
+      .lb-msg { min-height: 18px; font-size: 13px; font-weight: 800; margin: 2px 0 8px; }
+      .lb-msg.err { color: var(--danger); } .lb-msg.ok { color: var(--good); }
+      table.board { width: 100%; border-collapse: collapse; font-size: 14.5px; margin-top: 4px; }
+      table.board th { text-align: left; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--card-dim); padding: 4px 6px; border-bottom: 1px solid var(--tile-border); }
+      table.board th.r, table.board td.r { text-align: right; }
+      table.board td { padding: 6px; border-bottom: 1px solid rgba(61,61,117,.45); font-weight: 700; }
+      table.board tr.me td { color: var(--gold-hi); background: rgba(245,197,66,.08); }
+      .board-note { text-align: center; color: var(--card-dim); font-weight: 700; padding: 12px 0; font-size: 14px; }
+      button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1 class="title"><span class="star">✦</span> QI STICKER 1942 <span class="star">✦</span></h1>
+
+      <div class="hud">
+        <div class="stat"><span class="lab">Score</span><span class="val" id="scoreVal">0</span></div>
+        <div class="stat"><span class="lab">Stage</span><span class="val" id="stageVal">1</span></div>
+        <div class="stat"><span class="lab">Planes</span><span class="val planes" id="livesVal">✈✈✈</span></div>
+        <div class="stat"><span class="lab">Best</span><span class="val" id="bestVal">0</span></div>
+      </div>
+
+      <div class="ctl-row">
+        <button class="mini-btn" id="soundBtn" type="button">SOUND ON</button>
+        <button class="mini-btn" id="boardBtn" type="button">TOP 10</button>
+        <button class="mini-btn" id="pauseBtn" type="button">PAUSE</button>
+      </div>
+
+      <div class="board-frame" id="boardFrame">
+        <canvas id="game"></canvas>
+        <div class="flash" id="flashMsg"></div>
+        <button class="loop-btn" id="loopBtn" type="button">↻ LOOP</button>
+        <div class="veil" id="pauseVeil">
+          <div class="vt">PAUSED</div>
+          <div class="vs">Tap here to keep flying</div>
+        </div>
+      </div>
+
+      <div class="under">
+        <button class="new-btn" id="newGameBtn" type="button">↻ NEW GAME</button>
+        <button class="like-btn" id="likeBtn" type="button" aria-label="Like this game"><span class="heart">🤍</span><span class="like-count" id="likeCount">–</span></button>
+      </div>
+      <p class="hint">Drag, mouse or ← ↑ ↓ → to fly — your guns fire on their own &nbsp;·&nbsp; Space or the LOOP button loops the loop &nbsp;·&nbsp; wipe out a whole red squadron for a POW</p>
+    </main>
+
+    <!-- start -->
+    <div class="overlay open" id="startOverlay">
+      <div class="card">
+        <h2>STICKER 1942</h2>
+        <p class="sub">One pup, one fighter plane, and the whole FUD air force.</p>
+        <ul class="howto">
+          <li><span class="mk">✦</span><span><b>Drag</b> (or steer with the mouse / arrow keys) to fly — your guns <b>fire on their own</b>. Enemy planes wear <b>QI stickers</b> pulled at random from the full pack, so no two squadrons look alike.</span></li>
+          <li><span class="mk">✦</span><span>Wipe out a whole <b>red squadron</b> and it drops a <b>POW</b>: fly through it to upgrade your guns — single shot, twin shot, then a three-way spread. Getting hit costs you a plane and knocks the guns back a notch.</span></li>
+          <li><span class="mk">✦</span><span>Stuck in a bullet storm? Hit <b>LOOP</b> (or Space) to loop the loop — nothing can touch you mid-loop, but loops are limited. Clear each stage's squadrons and a <b>boss bomber</b> rolls in. Every 20,000 points earns an <b>extra plane</b>.</span></li>
+          <li><span class="mk">✦</span><span>And the sky gets <b>meaner the longer you survive</b> — every half minute or so the squadrons grow, arrive faster and shoot harder. When the warning flashes, brace yourself.</span></li>
+        </ul>
+        <div class="legend" id="legend"></div>
+        <button class="big-btn" id="startBtn" type="button">▶ TAKE OFF</button>
+      </div>
+    </div>
+
+    <!-- game over -->
+    <div class="overlay" id="overOverlay">
+      <div class="card">
+        <h2>SHOT DOWN!</h2>
+        <p class="sub" id="overSub">The squadron salutes you.</p>
+        <div class="final-score"><div class="fs-num" id="finalScore">0</div><div class="fs-lab">Points</div></div>
+        <div class="new-best" id="newBest">✦ New personal best ✦</div>
+        <div class="final-stats"><span>Kills <b id="finalKills">0</b></span><span>Stage <b id="finalStage">1</b></span><span>Time <b id="finalTime">0:00</b></span></div>
+        <form class="lb-form" id="lbForm">
+          <input id="lbName" type="text" maxlength="16" placeholder="Your name for the board" autocomplete="off" />
+          <button id="lbSubmit" type="submit">Submit Score</button>
+        </form>
+        <div class="lb-msg" id="lbMsg"></div>
+        <div id="overBoard"></div>
+        <button class="big-btn" id="againBtn" type="button" style="margin-top:12px;">▶ FLY AGAIN</button>
+      </div>
+    </div>
+
+    <!-- leaderboard -->
+    <div class="overlay" id="boardOverlay">
+      <div class="card">
+        <h2>TOP PILOTS</h2>
+        <p class="sub">The aces of the Quantum Realm</p>
+        <div id="boardBody"><div class="board-note">Loading…</div></div>
+        <button class="ghost-btn" type="button" data-close="boardOverlay">Close</button>
+      </div>
+    </div>
+
+    <script>
+    "use strict";
+    /* Zoom lock: pinch zoom is disabled by the viewport meta, double-tap
+       zoom by touch-action: manipulation in the CSS, and older iOS
+       Safari's gesture zoom by cancelling gesturestart here. iOS still
+       double-tap zooms past those three in some webviews, so the zoom is
+       also blocked at the JavaScript level below: a second touchend
+       landing within 350ms of the previous one is cancelled (a genuine
+       single tap is never within that window, so buttons still respond
+       instantly), any touchstart with more than one touch point down is
+       cancelled (pinch), and the dblclick event is swallowed. */
+    document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+    var lastTouchEnd = 0;
+    document.addEventListener("touchend", function (e) {
+      var now = Date.now();
+      /* never eat a tap that lands on a real control — a fast
+         focus-then-submit sequence on the score card is a genuine
+         pair of taps, not a double-tap zoom attempt */
+      var t = e.target;
+      var onControl = t && t.closest && t.closest("button, input, select, textarea, a, [role='button']");
+      if (!onControl && now - lastTouchEnd <= 350) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
+    document.addEventListener("touchstart", function (e) {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+
+    function $(id) { return document.getElementById(id); }
+    var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* ================= the sticker pack ================= */
+    /* All 106 framed faces of the pack. Every enemy plane wears one,
+       drawn at random, so no two squadrons — and no two games — wear
+       the same cast. */
+    var FACE_IDS = ["astronaut","bath","bike","birthday","bone","book","buff","chart","chef","chill","clap","coffee","cool","dance","detective","dizzy","dj","dreaming","facepalm","fine","fishing","flag","float","gamer","gift","gm","gn","guitar","hero","hodl","hug","icecream","idea","jackpot","jetpack","king","knight","laptop","laugh","lfg","love","mindblown","ninja","ok","party","phone","pirate","pizza","popcorn","pray","racecar","rain","ramen","rich","run","salute","shrug","sick","silly","sing","skateboard","snow","stop","swim","telescope","thinking","thumbsdown","thumbsup","trophy","wave","wizard","zen","firefighter","painter","construction","cowboy","viking","magician","director","robot","alien","ghost","santa","cupid","fortune","beekeeper","mail","boxer","soccer","basketball","baseball","surfer","scuba","parachute","balloon","train","climber","kayak","gardener","photographer","violin","drummer","pumpkin","camper","umbrella","bubbles"];
+    var FACE_IMG = {}, FACE_TRIES = {};
+    var FALLBACK_IMG = null; /* first face that lands: the stand-in an
+       enemy wears while its own face is still on its way, so a plane
+       NEVER renders faceless */
+    function loadFace(id) {
+      var im = new Image();
+      FACE_TRIES[id] = (FACE_TRIES[id] || 0) + 1;
+      im.onload = function () { if (!FALLBACK_IMG) FALLBACK_IMG = im; };
+      im.onerror = function () {
+        /* a sticker that fails to load is fetched again until it
+           lands — left alone, one dropped request would leave its
+           plane bare for the whole session */
+        var tries = FACE_TRIES[id];
+        if (tries <= 40) {
+          setTimeout(function () { loadFace(id); }, Math.min(350 * tries, 3000));
+        }
+      };
+      im.src = "assets/faces/" + id + ".webp" + (FACE_TRIES[id] > 1 ? "?retry=" + FACE_TRIES[id] : "");
+      FACE_IMG[id] = im;
+    }
+    function loadImages() {
+      /* preload the whole 106-sticker pack so a fresh squadron never
+         waits on the network mid-game */
+      FACE_IDS.forEach(loadFace);
+    }
+    function shuffledPack() {
+      var pool = FACE_IDS.slice();
+      for (var i = pool.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      return pool;
+    }
+    function randomFace() { return FACE_IDS[Math.floor(Math.random() * FACE_IDS.length)]; }
+    /* start-overlay strip: six faces from the pack, reshuffled each
+       time the start card is shown */
+    function buildLegend() {
+      var picks = shuffledPack().slice(0, 6);
+      var html = "";
+      picks.forEach(function (id) {
+        html += "<div class='lg'><img src='assets/faces/" + id + ".webp' alt='QI sticker' /></div>";
+      });
+      $("legend").innerHTML = html;
+      /* a legend sticker that fails to fetch retries until it shows */
+      $("legend").querySelectorAll("img").forEach(function (img) {
+        img.onerror = function () {
+          var n = parseInt(img.dataset.r || "0", 10) + 1;
+          if (n <= 6) {
+            img.dataset.r = n;
+            setTimeout(function () { img.src = img.src.split("?")[0] + "?retry=" + n; }, 300 * n);
+          }
+        };
+      });
+    }
+
+    /* ================= audio ================= */
+    /* Tiny WebAudio synth — the context is created/resumed on the first
+       user gesture so iOS never stays silent. */
+    var actx = null, muted = false;
+    function ac() {
+      if (!actx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) actx = new AC();
+      }
+      if (actx && actx.state === "suspended") actx.resume();
+      return actx;
+    }
+    function tone(freq, dur, type, vol, when, slideTo) {
+      if (muted) return;
+      var c = ac(); if (!c) return;
+      var t0 = c.currentTime + (when || 0);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    var sfx = {
+      shoot:  function () { tone(880, 0.05, "square", 0.028, 0, 520); },
+      boom:   function () { tone(220, 0.22, "sawtooth", 0.1, 0, 55); tone(120, 0.3, "triangle", 0.1, 0, 40); },
+      bigBoom:function () { tone(160, 0.5, "sawtooth", 0.13, 0, 38); tone(90, 0.65, "triangle", 0.12, 0.03, 30); tone(300, 0.3, "square", 0.06, 0, 60); },
+      hit:    function () { tone(340, 0.06, "square", 0.05, 0, 240); },
+      pow:    function () { tone(659, 0.09, "triangle", 0.11); tone(880, 0.09, "triangle", 0.11, 0.07); tone(1319, 0.16, "triangle", 0.11, 0.14); },
+      star:   function () { tone(1175, 0.09, "sine", 0.1); tone(1568, 0.13, "sine", 0.09, 0.06); },
+      loop:   function () { tone(300, 0.45, "sine", 0.1, 0, 980); },
+      alarm:  function () { tone(196, 0.16, "square", 0.09); tone(196, 0.16, "square", 0.09, 0.22); tone(196, 0.2, "square", 0.09, 0.44); },
+      down:   function () { tone(392, 0.5, "sawtooth", 0.1, 0, 82); tone(196, 0.6, "triangle", 0.09, 0.06, 49); },
+      clear:  function () { tone(523, 0.1, "triangle", 0.11); tone(659, 0.1, "triangle", 0.11, 0.09); tone(784, 0.1, "triangle", 0.11, 0.18); tone(1047, 0.22, "triangle", 0.11, 0.27); },
+      extra:  function () { tone(784, 0.09, "sine", 0.1); tone(988, 0.09, "sine", 0.1, 0.08); tone(1175, 0.09, "sine", 0.1, 0.16); tone(1568, 0.2, "sine", 0.1, 0.24); },
+      over:   function () { tone(340, 0.5, "sawtooth", 0.09, 0, 65); tone(170, 0.55, "triangle", 0.09, 0.05, 48); }
+    };
+    $("soundBtn").addEventListener("click", function () {
+      muted = !muted;
+      this.textContent = muted ? "SOUND OFF" : "SOUND ON";
+      if (!muted) sfx.pow();
+    });
+
+    /* ================= the stage ================= */
+    /* Logical playfield: 420 x 640. The canvas is sized to the frame
+       and every draw happens in these units via a scale transform, so
+       the game plays identically at any display size. */
+    var W = 420, H = 640;
+    var SCROLL = 150; /* ocean scroll speed, logical px per second */
+
+    var state = "ready"; /* ready | playing | clear | paused | over */
+    var score = 0, stage = 1, lives = 3, kills = 0;
+    var best = 0, submitted = false, bestStored = false;
+    var nextExtraAt = 20000;
+    var elapsedMs = 0, playStamp = 0;
+    var flashTimer = null;
+
+    /* playing-time difficulty ramp: playMs only advances inside the
+       playing branch of update(), so paused and stage-clear time
+       never counts. Every 30-45s of real flying steps timeLevel up
+       (capped), and the sky gets meaner at each step. */
+    var playMs = 0, timeLevel = 0, nextStepAt = 35000;
+    var TIME_MAX = 6;         /* escalation steps, then it holds */
+    var MAX_ENEMIES = 42;     /* on-screen caps: performance + fairness */
+    var MAX_EBULLETS = 150;   /* raised with the faster enemy fire below */
+
+    var player = { x: W / 2, y: H - 110, r: 12, face: "hero", fireT: 0, invulnT: 0, loopT: 0, alive: true, respawnT: 0, bank: 0 };
+    var weapon = 1;        /* 1 single · 2 twin · 3 three-way spread */
+    var loops = 3;
+    var bullets = [];      /* yours  { x, y, vx, vy } */
+    var ebullets = [];     /* theirs { x, y, vx, vy } */
+    var enemies = [];      /* { x, y, vx, vy, hp, maxHp, type, face, t, phase, fireT, r, pts, group } */
+    var pickups = [];      /* { x, y, kind, t } kind: pow | star */
+    var parts = [];        /* explosion / spark particles */
+    var bgY = 0;
+    var shakeT = 0;
+
+    /* stage director: formationsLeft counts down the squadrons; when
+       it runs out and the sky is empty, the boss rolls in */
+    var formationsLeft = 0, spawnT = 0, bossActive = false, bossRef = null, clearAt = 0;
+    var redGroups = {};    /* groupId -> { left, total } for POW drops */
+    var groupSeq = 0;
+
+    try {
+      best = parseInt(localStorage.getItem("qi-1942-best") || "0", 10) || 0;
+      bestStored = true;
+    } catch (e) { best = 0; }
+
+    function fmtTime(ms) {
+      var s = Math.floor(ms / 1000);
+      return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+    }
+    function updateHUD() {
+      $("scoreVal").textContent = score;
+      $("stageVal").textContent = stage;
+      var planes = "";
+      for (var i = 0; i < Math.max(0, lives); i++) planes += "✈";
+      $("livesVal").textContent = planes || "—";
+      $("bestVal").textContent = best;
+      var lb = $("loopBtn");
+      lb.disabled = !(state === "playing" && player.alive && loops > 0 && player.loopT <= 0);
+      lb.textContent = "↻ LOOP ×" + loops;
+    }
+    function flashMsg(text) {
+      var el = $("flashMsg");
+      el.textContent = text;
+      el.classList.remove("show");
+      /* restart the animation even if a flash is already running */
+      void el.offsetWidth;
+      el.classList.add("show");
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(function () { el.classList.remove("show"); }, 1200);
+    }
+    function addScore(n, x, y) {
+      score += n;
+      if (score >= nextExtraAt) {
+        nextExtraAt += 20000;
+        if (lives < 5) {
+          lives++;
+          flashMsg("✦ EXTRA PLANE! ✦");
+          sfx.extra();
+        }
+      }
+      updateHUD();
+    }
+
+    /* ================= spawning ================= */
+    function enemyBase(type) {
+      return {
+        type: type, face: randomFace(), t: 0, phase: Math.random() * Math.PI * 2,
+        /* first shot comes fast now — under a second and a half in,
+           not up to 2.6s of free sky */
+        fireT: 0.35 + Math.random() * 0.95, group: 0, dead: false
+      };
+    }
+    function pushEnemy(e) { enemies.push(e); return e; }
+    /* how fast the sky gets meaner as the stages climb — and, on top
+       of that, the longer a run survives */
+    function timeFactor() { return 1 + timeLevel * 0.09; }
+    function diff() { return (1 + (stage - 1) * 0.16) * timeFactor(); }
+
+    function spawnLine() {
+      /* 5 across, growing to 7 as the run heats up */
+      var n = 5 + (timeLevel >= 1 ? 1 : 0) + (timeLevel >= 3 ? 1 : 0);
+      var gap = 62, x0 = W / 2 - gap * (n - 1) / 2, sp = (118 + Math.random() * 30) * (1 + (stage - 1) * 0.05);
+      for (var i = 0; i < n; i++) {
+        var e = enemyBase("diver");
+        e.x = x0 + i * gap; e.y = -26 - Math.abs(i - 2) * 6;
+        e.vy = sp; e.vx = 0; e.hp = 1; e.maxHp = 1; e.r = 15; e.pts = 100;
+        pushEnemy(e);
+      }
+    }
+    function spawnVee() {
+      var cx = 70 + Math.random() * (W - 140), sp = 128 * (1 + (stage - 1) * 0.05);
+      var offs = [[0, 0], [-42, -30], [42, -30], [-84, -60], [84, -60]];
+      /* extra wing pairs join at later time steps */
+      if (timeLevel >= 2) offs.push([-126, -90], [126, -90]);
+      if (timeLevel >= 4) offs.push([-168, -120], [168, -120]);
+      for (var i = 0; i < offs.length; i++) {
+        var e = enemyBase("diver");
+        /* wide late vees stay on the field instead of spawning off it */
+        e.x = Math.max(24, Math.min(W - 24, cx + offs[i][0])); e.y = -26 + offs[i][1];
+        e.vy = sp; e.vx = 0; e.hp = 1; e.maxHp = 1; e.r = 15; e.pts = 100;
+        pushEnemy(e);
+      }
+    }
+    function spawnWeave() {
+      var fromLeft = Math.random() < 0.5;
+      var baseX = fromLeft ? 46 : W - 46, sp = 104 * (1 + (stage - 1) * 0.05);
+      /* the weave string stretches from 6 planes to 8 over time */
+      var wn = 6 + (timeLevel >= 1 ? 1 : 0) + (timeLevel >= 3 ? 1 : 0);
+      for (var i = 0; i < wn; i++) {
+        var e = enemyBase("weaver");
+        e.x = baseX; e.y = -26 - i * 52;
+        e.vy = sp; e.vx = 0; e.baseX = baseX; e.amp = 74; e.hp = 1; e.maxHp = 1; e.r = 15; e.pts = 150;
+        pushEnemy(e);
+      }
+    }
+    function spawnReds() {
+      /* the POW squadron: four red planes in a row — kill ALL of them
+         before any escapes and the last one drops a POW. The row
+         itself grows to five, then six, as the run heats up. */
+      var rn = 4 + (timeLevel >= 2 ? 1 : 0) + (timeLevel >= 4 ? 1 : 0);
+      groupSeq++;
+      var gid = groupSeq;
+      redGroups[gid] = { left: rn, total: rn };
+      var gap = 58, x0 = W / 2 - gap * (rn - 1) / 2, sp = 132 * (1 + (stage - 1) * 0.05);
+      for (var i = 0; i < rn; i++) {
+        var e = enemyBase("red");
+        e.x = x0 + i * gap; e.y = -26;
+        e.vy = sp; e.vx = 0; e.hp = 1; e.maxHp = 1; e.r = 15; e.pts = 200; e.group = gid;
+        pushEnemy(e);
+      }
+    }
+    function spawnRisers() {
+      /* planes that come up from behind you, low and fast — an extra
+         riser joins at successive time steps, up to five */
+      var n = 3 + (timeLevel >= 2 ? 1 : 0) + (timeLevel >= 4 ? 1 : 0), sp = 235 * (1 + (stage - 1) * 0.04);
+      for (var i = 0; i < n; i++) {
+        var e = enemyBase("riser");
+        e.x = 60 + i * ((W - 120) / (n - 1)) + (Math.random() * 24 - 12);
+        e.y = H + 26 + i * 8;
+        e.vy = -sp; e.vx = 0; e.hp = 1; e.maxHp = 1; e.r = 14; e.pts = 150;
+        pushEnemy(e);
+      }
+    }
+    function spawnBomber() {
+      var e = enemyBase("bomber");
+      e.x = 70 + Math.random() * (W - 140); e.y = -44;
+      e.vy = 52 * (1 + (stage - 1) * 0.04); e.vx = 0;
+      e.hp = 10 + stage * 2; e.maxHp = e.hp; e.r = 26; e.pts = 500;
+      e.fireT = 0.7;
+      pushEnemy(e);
+    }
+    function spawnBoss() {
+      var e = enemyBase("boss");
+      e.x = W / 2; e.y = -64;
+      e.vy = 62; e.vx = 0;
+      e.hp = 70 + stage * 45; e.maxHp = e.hp; e.r = 46; e.pts = 5000;
+      e.fireT = 0.6; e.entered = false;
+      bossRef = pushEnemy(e);
+      bossActive = true;
+      flashMsg("✦ BOSS BOMBER INCOMING ✦");
+      sfx.alarm();
+    }
+    function spawnFormation() {
+      var roll = Math.random();
+      if (roll < 0.26) spawnLine();
+      else if (roll < 0.48) spawnVee();
+      else if (roll < 0.66) spawnWeave();
+      else if (roll < 0.82) spawnReds();
+      else if (roll < 0.92 && stage >= 2) spawnRisers();
+      else spawnBomber();
+      formationsLeft--;
+      /* squadrons arrive faster the longer the run lasts, down to a
+         safe floor so the sky never becomes a solid wall */
+      spawnT = Math.max(0.55, 1.9 - stage * 0.1 - timeLevel * 0.15) + Math.random() * 0.7;
+    }
+    function startStage() {
+      formationsLeft = 9 + stage * 2;
+      spawnT = 0.6;
+      bossActive = false; bossRef = null;
+      ebullets = [];
+    }
+
+    /* ================= game flow ================= */
+    function resetGame() {
+      score = 0; stage = 1; lives = 3; kills = 0;
+      nextExtraAt = 20000;
+      weapon = 1; loops = 3;
+      bullets = []; ebullets = []; enemies = []; pickups = []; parts = [];
+      redGroups = {}; groupSeq = 0;
+      elapsedMs = 0;
+      playMs = 0; timeLevel = 0; nextStepAt = 35000;
+      submitted = false;
+      player.x = W / 2; player.y = H - 110;
+      player.alive = true; player.invulnT = 1.2; player.loopT = 0; player.fireT = 0;
+      startStage();
+    }
+    function startGame() {
+      ac();
+      resetGame();
+      playStamp = performance.now();
+      $("startOverlay").classList.remove("open");
+      $("overOverlay").classList.remove("open");
+      $("pauseVeil").classList.remove("show");
+      $("pauseBtn").textContent = "PAUSE";
+      state = "playing";
+      flashMsg("STAGE 1");
+      updateHUD();
+    }
+    function pauseGame() {
+      if (state !== "playing" && state !== "clear") return;
+      state = "paused";
+      $("pauseVeil").classList.add("show");
+      $("pauseBtn").textContent = "RESUME";
+      updateHUD();
+    }
+    function resumeGame() {
+      if (state !== "paused") return;
+      state = "playing";
+      $("pauseVeil").classList.remove("show");
+      $("pauseBtn").textContent = "PAUSE";
+      updateHUD();
+    }
+    var OVER_LINES = [
+      "The squadron salutes you.",
+      "The FUD fleet claims another sky.",
+      "So close — the boss felt that one.",
+      "The pups of the Pacific will remember this."
+    ];
+    function gameOver() {
+      state = "over";
+      elapsedMs += performance.now() - playStamp;
+      sfx.over();
+      var isBest = score > best;
+      if (isBest) {
+        best = score;
+        if (bestStored) { try { localStorage.setItem("qi-1942-best", String(best)); } catch (e) {} }
+      }
+      updateHUD();
+      $("overSub").textContent = OVER_LINES[Math.floor(Math.random() * OVER_LINES.length)];
+      $("finalScore").textContent = score;
+      $("finalKills").textContent = kills;
+      $("finalStage").textContent = stage;
+      $("finalTime").textContent = fmtTime(elapsedMs);
+      $("newBest").style.display = isBest && score > 0 ? "block" : "none";
+      $("lbMsg").textContent = ""; $("lbMsg").className = "lb-msg";
+      var btn = $("lbSubmit"); btn.disabled = false; btn.textContent = "Submit Score";
+      try { $("lbName").value = localStorage.getItem("qi-lb-name") || ""; } catch (e) {}
+      $("overBoard").innerHTML = "";
+      setTimeout(function () { $("overOverlay").classList.add("open"); }, REDUCED ? 60 : 550);
+    }
+    function stageCleared() {
+      var bonus = 1000 * stage;
+      addScore(bonus);
+      state = "clear";
+      clearAt = performance.now() + (REDUCED ? 250 : 1700);
+      flashMsg("STAGE " + stage + " CLEAR! +" + bonus);
+      sfx.clear();
+      updateHUD();
+    }
+    function nextStage() {
+      stage++;
+      loops = Math.min(3, loops + 1);
+      startStage();
+      state = "playing";
+      flashMsg("STAGE " + stage);
+      updateHUD();
+    }
+    function explode(x, y, big) {
+      var n = big ? 26 : 12;
+      if (REDUCED) n = 4;
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * Math.PI * 2, v = 30 + Math.random() * (big ? 190 : 130);
+        parts.push({
+          x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          life: 0.4 + Math.random() * 0.4, t: 0,
+          r: 1.6 + Math.random() * (big ? 3.4 : 2.4),
+          col: ["#ffe89a", "#f5c542", "#ff8a5d", "#fff3d6"][Math.floor(Math.random() * 4)]
+        });
+      }
+    }
+    function playerDown() {
+      explode(player.x, player.y, true);
+      sfx.down();
+      if (!REDUCED) shakeT = 0.35;
+      lives--;
+      weapon = Math.max(1, weapon - 1);
+      player.alive = false;
+      player.respawnT = 1.25;
+      updateHUD();
+      if (lives <= 0) {
+        setTimeout(gameOver, REDUCED ? 80 : 650);
+      }
+    }
+    function respawn() {
+      player.x = W / 2; player.y = H - 110;
+      player.alive = true;
+      player.invulnT = 2.4;
+      player.loopT = 0;
+      player.fireT = 0;
+      ebullets = []; /* a fresh plane gets a fair sky */
+    }
+    function tryLoop() {
+      if (state !== "playing" || !player.alive) return;
+      if (loops <= 0 || player.loopT > 0) return;
+      loops--;
+      player.loopT = 0.62;
+      sfx.loop();
+      updateHUD();
+    }
+    function playerVulnerable() {
+      return player.alive && player.invulnT <= 0 && player.loopT <= 0;
+    }
+
+    /* ================= combat ================= */
+    function fireGuns() {
+      var y = player.y - 16;
+      if (weapon === 1) {
+        bullets.push({ x: player.x, y: y, vx: 0, vy: -560 });
+      } else if (weapon === 2) {
+        bullets.push({ x: player.x - 9, y: y + 3, vx: 0, vy: -560 });
+        bullets.push({ x: player.x + 9, y: y + 3, vx: 0, vy: -560 });
+      } else {
+        bullets.push({ x: player.x, y: y, vx: 0, vy: -580 });
+        bullets.push({ x: player.x - 10, y: y + 4, vx: -105, vy: -545 });
+        bullets.push({ x: player.x + 10, y: y + 4, vx: 105, vy: -545 });
+      }
+      sfx.shoot();
+    }
+    function enemyShoot(e, speed) {
+      if (ebullets.length >= MAX_EBULLETS) return; /* bullet cap */
+      var dx = player.x - e.x, dy = player.y - e.y;
+      var d = Math.hypot(dx, dy) || 1;
+      ebullets.push({ x: e.x, y: e.y + e.r * 0.6, vx: dx / d * speed, vy: dy / d * speed });
+    }
+    function killEnemy(e, idx) {
+      e.dead = true;
+      kills++;
+      explode(e.x, e.y, e.type === "boss" || e.type === "bomber");
+      addScore(e.pts, e.x, e.y);
+      if (e.type === "boss") {
+        sfx.bigBoom();
+        if (!REDUCED) shakeT = 0.5;
+        bossActive = false; bossRef = null;
+        pickups.push({ x: e.x, y: e.y, kind: "star", t: 0 });
+        stageCleared();
+        return;
+      }
+      sfx.boom();
+      if (e.group && redGroups[e.group]) {
+        var g = redGroups[e.group];
+        g.left--;
+        if (g.left <= 0) {
+          /* the whole red squadron is down: POW drop */
+          pickups.push({ x: e.x, y: e.y, kind: "pow", t: 0 });
+          delete redGroups[e.group];
+        }
+      }
+      if (e.type === "bomber" && Math.random() < 0.3) {
+        pickups.push({ x: e.x, y: e.y, kind: "star", t: 0 });
+      }
+    }
+
+    function update(dt) {
+      bgY = (bgY + SCROLL * dt) % H;
+      if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+      /* particles always drift, even between stages */
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var p = parts[i];
+        p.t += dt;
+        if (p.t >= p.life) { parts.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += (p.vy + SCROLL * 0.4) * dt;
+      }
+      if (state === "clear") {
+        /* the surviving sky drifts past while the bonus lands */
+        for (var ci = enemies.length - 1; ci >= 0; ci--) {
+          enemies[ci].y += SCROLL * dt;
+          if (enemies[ci].y > H + 60) enemies.splice(ci, 1);
+        }
+        ebullets = [];
+        if (performance.now() >= clearAt) nextStage();
+        stepPickups(dt);
+        return;
+      }
+      if (state !== "playing") return;
+
+      /* --- the clock: real flying time steps the difficulty up --- */
+      playMs += dt * 1000;
+      if (timeLevel < TIME_MAX && playMs >= nextStepAt) {
+        timeLevel++;
+        nextStepAt = playMs + 30000 + Math.random() * 15000;
+        flashMsg("⚠ MORE INCOMING! ⚠");
+        sfx.alarm();
+      }
+
+      /* --- the director --- */
+      if (!bossActive) {
+        if (formationsLeft > 0) {
+          spawnT -= dt;
+          if (spawnT <= 0) {
+            /* hold the next squadron while the sky is full */
+            if (enemies.length < MAX_ENEMIES) spawnFormation();
+            else spawnT = 0.4;
+          }
+        } else if (!enemies.length) {
+          spawnBoss();
+        }
+      }
+
+      /* --- player --- */
+      if (player.alive) {
+        if (player.invulnT > 0) player.invulnT -= dt;
+        if (player.loopT > 0) player.loopT -= dt;
+        /* keyboard steering */
+        var kvx = 0, kvy = 0;
+        if (keys.left) kvx -= 1;
+        if (keys.right) kvx += 1;
+        if (keys.up) kvy -= 1;
+        if (keys.down) kvy += 1;
+        if (kvx || kvy) {
+          var kd = Math.hypot(kvx, kvy);
+          player.x += kvx / kd * 305 * dt;
+          player.y += kvy / kd * 305 * dt;
+          pointer.active = false;
+        } else if (pointer.active) {
+          var dx = pointer.x - player.x, dy = pointer.y - player.y;
+          var dist = Math.hypot(dx, dy);
+          var step = 1500 * dt;
+          if (dist > 2) {
+            var mv = Math.min(dist, step);
+            player.x += dx / dist * mv;
+            player.y += dy / dist * mv;
+          }
+        }
+        player.x = Math.max(20, Math.min(W - 20, player.x));
+        player.y = Math.max(56, Math.min(H - 26, player.y));
+        player.bank = Math.max(-1, Math.min(1, (kvx || (pointer.active ? (pointer.x - player.x) / 40 : 0))));
+        /* auto-fire (not mid-loop: a looping plane can't shoot) */
+        player.fireT -= dt;
+        if (player.loopT <= 0 && player.fireT <= 0) {
+          fireGuns();
+          player.fireT = 0.145;
+        }
+      } else {
+        player.respawnT -= dt;
+        if (player.respawnT <= 0 && lives > 0 && state === "playing") respawn();
+      }
+
+      /* --- your bullets --- */
+      for (var b = bullets.length - 1; b >= 0; b--) {
+        var bl = bullets[b];
+        bl.x += bl.vx * dt; bl.y += bl.vy * dt;
+        if (bl.y < -14 || bl.x < -14 || bl.x > W + 14) { bullets.splice(b, 1); continue; }
+        for (var e = 0; e < enemies.length; e++) {
+          var en = enemies[e];
+          if (en.dead) continue;
+          var rr = en.r + 4;
+          if (Math.abs(bl.x - en.x) < rr && Math.abs(bl.y - en.y) < rr &&
+              Math.hypot(bl.x - en.x, bl.y - en.y) < rr) {
+            bullets.splice(b, 1);
+            en.hp--;
+            if (en.hp <= 0) killEnemy(en, e);
+            else sfx.hit();
+            break;
+          }
+        }
+      }
+
+      /* --- enemies --- */
+      /* enemies shoot roughly twice as often as they used to:
+         the base interval dropped from 2.6s to 1.3s (still divided
+         by diff(), so later stages and long runs fire faster still) */
+      var fireRate = 1.3 / diff();
+      for (var j = enemies.length - 1; j >= 0; j--) {
+        var en2 = enemies[j];
+        if (en2.dead) { enemies.splice(j, 1); continue; }
+        en2.t += dt;
+        if (en2.type === "diver" || en2.type === "red") {
+          en2.x += en2.vx * dt + Math.sin(en2.t * 2.1 + en2.phase) * 14 * dt;
+          en2.y += en2.vy * dt;
+        } else if (en2.type === "weaver") {
+          en2.y += en2.vy * dt;
+          en2.x = en2.baseX + Math.sin(en2.t * 2.4 + en2.phase) * en2.amp;
+        } else if (en2.type === "riser") {
+          en2.y += en2.vy * dt;
+          en2.x += Math.sin(en2.t * 3 + en2.phase) * 20 * dt;
+        } else if (en2.type === "bomber") {
+          en2.y += en2.vy * dt;
+          en2.x += Math.sin(en2.t * 0.7 + en2.phase) * 22 * dt;
+          en2.fireT -= dt;
+          if (en2.fireT <= 0 && en2.y > 10 && en2.y < H * 0.75 && player.alive) {
+            enemyShoot(en2, 165 * diff());
+            en2.fireT = fireRate * 0.85 + Math.random() * 0.35;
+          }
+        } else if (en2.type === "boss") {
+          if (!en2.entered) {
+            en2.y += en2.vy * dt;
+            if (en2.y >= 104) { en2.entered = true; }
+          } else {
+            en2.x = W / 2 + Math.sin(en2.t * 0.55) * (W / 2 - 84);
+            en2.y = 104 + Math.sin(en2.t * 1.3) * 16;
+            en2.fireT -= dt;
+            if (en2.fireT <= 0 && player.alive) {
+              /* alternating aimed shot and three-way fan */
+              if (Math.random() < 0.5) {
+                enemyShoot(en2, 185 * diff());
+              } else {
+                var fanSp = 175 * timeFactor();
+                for (var f = -1; f <= 1; f++) {
+                  if (ebullets.length >= MAX_EBULLETS) break;
+                  var ang = Math.PI / 2 + f * 0.32;
+                  ebullets.push({ x: en2.x, y: en2.y + 30, vx: Math.cos(ang) * fanSp, vy: Math.sin(ang) * fanSp });
+                }
+              }
+              en2.fireT = Math.max(0.38, 0.7 / diff());
+            }
+          }
+        }
+        /* small fry shoot back from the very first stage now —
+           divers, weavers AND the red POW squadron all return fire
+           (they used to wait until stage 3, and reds never shot).
+           Risers stay gunners-off: their threat is the ram itself. */
+        if (en2.type === "diver" || en2.type === "weaver" || en2.type === "red") {
+          en2.fireT -= dt;
+          if (en2.fireT <= 0 && en2.y > 0 && en2.y < H * 0.55 && player.alive) {
+            if (Math.random() < 0.85) enemyShoot(en2, 150 * diff());
+            en2.fireT = fireRate + Math.random() * 0.5;
+          }
+        }
+        /* escaped off the field */
+        if (en2.y > H + 60 || en2.y < -H * 0.6 || en2.x < -70 || en2.x > W + 70) {
+          if (en2.group && redGroups[en2.group]) {
+            /* a red escaped: the squadron can never pay out now */
+            delete redGroups[en2.group];
+          }
+          if (en2.type === "boss") { bossActive = false; bossRef = null; }
+          enemies.splice(j, 1);
+          continue;
+        }
+        /* ramming */
+        if (playerVulnerable() &&
+            Math.hypot(en2.x - player.x, en2.y - player.y) < en2.r + player.r - 3) {
+          if (en2.type !== "boss") { en2.dead = true; enemies.splice(j, 1); explode(en2.x, en2.y, false); }
+          playerDown();
+          if (state !== "playing") return;
+        }
+      }
+
+      /* --- their bullets --- */
+      for (var k = ebullets.length - 1; k >= 0; k--) {
+        var eb = ebullets[k];
+        eb.x += eb.vx * dt; eb.y += eb.vy * dt;
+        if (eb.y < -16 || eb.y > H + 16 || eb.x < -16 || eb.x > W + 16) { ebullets.splice(k, 1); continue; }
+        if (playerVulnerable() && Math.hypot(eb.x - player.x, eb.y - player.y) < player.r + 2) {
+          ebullets.splice(k, 1);
+          playerDown();
+          if (state !== "playing") return;
+        }
+      }
+
+      stepPickups(dt);
+    }
+    function stepPickups(dt) {
+      for (var i = pickups.length - 1; i >= 0; i--) {
+        var pk = pickups[i];
+        pk.t += dt;
+        pk.y += 118 * dt;
+        pk.x += Math.sin(pk.t * 2.2) * 16 * dt;
+        if (pk.y > H + 24) { pickups.splice(i, 1); continue; }
+        if (player.alive && Math.hypot(pk.x - player.x, pk.y - player.y) < 30) {
+          pickups.splice(i, 1);
+          if (pk.kind === "pow") {
+            if (weapon < 3) {
+              weapon++;
+              flashMsg(weapon === 2 ? "✦ TWIN GUNS! ✦" : "✦ TRIPLE SPREAD! ✦");
+            } else {
+              addScore(1000);
+              flashMsg("✦ POW +1000 ✦");
+            }
+            sfx.pow();
+          } else {
+            addScore(500);
+            if (loops < 3) { loops++; flashMsg("✦ +500 · LOOP RESTORED ✦"); }
+            else flashMsg("✦ +500 ✦");
+            sfx.star();
+            updateHUD();
+          }
+        }
+      }
+    }
+
+    /* ================= rendering ================= */
+    var canvas = $("game");
+    var ctx = canvas.getContext("2d");
+    var scaleK = 1;
+    /* ocean dressing: patches of lighter water and the odd island,
+       generated once per tile and wrapped as the sea scrolls */
+    var seaSpots = [];
+    (function () {
+      for (var i = 0; i < 26; i++) {
+        seaSpots.push({ x: Math.random() * W, y: Math.random() * H, r: 14 + Math.random() * 42, island: Math.random() < 0.16 });
+      }
+    })();
+    /* Fit the whole game — title, HUD, board AND the buttons under it —
+       inside the phone screen, so the plane is always on screen and
+       nobody has to scroll mid-game. The visible size comes from
+       visualViewport when the browser offers it: window.innerHeight
+       alone can report the LARGE viewport (behind the URL bar / app
+       chrome), which is exactly how the board used to spill off the
+       bottom of a phone. Measure everything around the board, hand
+       the board the height AND width that's left (through the 420:640
+       stage ratio), then size the canvas. */
+    function visibleSize() {
+      var w = window.innerWidth, h = window.innerHeight;
+      var vv = window.visualViewport;
+      if (vv) {
+        /* the visible rect, never larger than the layout viewport */
+        w = Math.min(w, Math.round(vv.width));
+        h = Math.min(h, Math.round(vv.height));
+      }
+      return { w: w, h: h };
+    }
+    function fitBoard() {
+      var frame = $("boardFrame");
+      var wrap = frame.parentNode;
+      var vis = visibleSize();
+      /* keep the wrap locked to the visible height, chrome and all */
+      wrap.style.height = vis.h + "px";
+      wrap.style.maxHeight = vis.h + "px";
+      var used = 0;
+      var wcs = window.getComputedStyle(wrap);
+      used += (parseFloat(wcs.paddingTop) || 0) + (parseFloat(wcs.paddingBottom) || 0);
+      for (var i = 0; i < wrap.children.length; i++) {
+        var el = wrap.children[i];
+        if (el === frame) continue;
+        if (el.offsetHeight === 0) continue; /* display:none (the desktop-only hint on touch) */
+        var ecs = window.getComputedStyle(el);
+        used += el.offsetHeight + (parseFloat(ecs.marginTop) || 0) + (parseFloat(ecs.marginBottom) || 0);
+      }
+      var availH = vis.h - used - 6;
+      var availW = vis.w - 24; /* the wrap's side padding */
+      var maxW = Math.min(420, availW, wrap.clientWidth - 24);
+      /* never force a minimum that would overflow a tiny screen —
+         a smaller board that fits beats a bigger one that clips */
+      var fitW = Math.max(110, Math.min(maxW, availH * (W / H)));
+      frame.style.width = fitW + "px";
+      sizeCanvas();
+    }
+    function sizeCanvas() {
+      var frame = $("boardFrame");
+      var w = frame.clientWidth - 4; /* frame border */
+      var dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(w * (H / W) * dpr);
+      scaleK = canvas.width / W;
+    }
+    var fitQueued = false;
+    function fitSoon() {
+      if (fitQueued) return;
+      fitQueued = true;
+      requestAnimationFrame(function () { fitQueued = false; fitBoard(); });
+    }
+    window.addEventListener("resize", fitSoon);
+    window.addEventListener("load", fitBoard);
+    /* phones report the pre-rotation size on orientationchange —
+       refit now and again once the new size has settled */
+    window.addEventListener("orientationchange", function () {
+      fitSoon();
+      setTimeout(fitBoard, 120);
+      setTimeout(fitBoard, 350);
+    });
+    /* the URL bar / app chrome showing or hiding changes only the
+       visual viewport — follow it so the fit tracks the real screen */
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", fitSoon);
+    }
+    /* the webfonts swap in after first paint and shift the title/HUD
+       heights — refit once they're in so the fit stays exact */
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBoard);
+    function rrPath(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+    function drawStar(c, cx, cy, r, color) {
+      c.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var rad = i % 2 === 0 ? r : r * 0.45;
+        var a = -Math.PI / 2 + i * Math.PI / 5;
+        var px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.fillStyle = color;
+      c.fill();
+    }
+    function faceImg(id) {
+      var im = FACE_IMG[id];
+      if (!im || !im.complete || !im.naturalWidth) im = FALLBACK_IMG;
+      return im;
+    }
+    /* a QI sticker worn as a round cockpit portrait: the framed face
+       clipped into a circle with the white sticker ring around it */
+    function drawFaceDisc(c, id, x, y, r) {
+      var im = faceImg(id);
+      c.save();
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fillStyle = "#23234d";
+      c.fill();
+      if (im && im.complete && im.naturalWidth) {
+        c.clip();
+        /* cover-fit the 300x336 frame into the disc */
+        var s = (r * 2) / 300;
+        c.drawImage(im, x - r, y - 168 * s, 300 * s, 336 * s);
+      }
+      c.restore();
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 2.4;
+      c.stroke();
+    }
+    function drawPlayerPlane(c, t) {
+      var blink = player.invulnT > 0 && Math.floor(t / 110) % 2 === 0;
+      c.save();
+      c.translate(player.x, player.y);
+      if (player.loopT > 0) {
+        /* loop-the-loop: the plane pitches a full circle in place */
+        var prog = 1 - player.loopT / 0.62;
+        c.scale(1, Math.cos(prog * Math.PI * 2));
+        c.translate(0, -Math.sin(prog * Math.PI) * 10);
+      } else if (player.bank) {
+        c.transform(1, 0, player.bank * 0.18, 1, 0, 0);
+      }
+      c.globalAlpha = blink ? 0.35 : 1;
+      /* wings */
+      c.fillStyle = "#d9a92c";
+      rrPath(c, -27, -2, 54, 10, 5); c.fill();
+      /* tail */
+      rrPath(c, -13, 13, 26, 8, 4); c.fill();
+      /* fuselage */
+      var grad = c.createLinearGradient(0, -22, 0, 20);
+      grad.addColorStop(0, "#ffe89a");
+      grad.addColorStop(0.55, "#f5c542");
+      grad.addColorStop(1, "#b8860b");
+      rrPath(c, -8, -23, 16, 44, 8);
+      c.fillStyle = grad; c.fill();
+      /* propeller blur */
+      c.fillStyle = "rgba(255,255,255,0.5)";
+      var pw2 = REDUCED ? 15 : 13 + Math.sin(t / 28) * 3;
+      rrPath(c, -pw2, -27, pw2 * 2, 4, 2); c.fill();
+      /* the pilot: a QI sticker in the cockpit */
+      drawFaceDisc(c, player.face, 0, -4, 10.5);
+      c.restore();
+    }
+    function drawEnemyPlane(c, e, t) {
+      c.save();
+      c.translate(e.x, e.y);
+      var big = e.type === "boss", med = e.type === "bomber";
+      var s = big ? 2.6 : med ? 1.55 : 1;
+      c.scale(s, s);
+      if (e.type !== "riser") c.rotate(Math.PI); /* divers dive down at you; risers fly up the screen, nose first */
+      var body = e.type === "red" ? "#c2334b" : big ? "#5a4a72" : med ? "#4c5a78" : "#3f6d8e";
+      var wing = e.type === "red" ? "#8e2438" : big ? "#41355a" : med ? "#37455e" : "#2d5069";
+      c.fillStyle = wing;
+      rrPath(c, -24, -2, 48, 9, 4); c.fill();
+      rrPath(c, -11, 12, 22, 7, 3); c.fill();
+      var grad = c.createLinearGradient(0, -20, 0, 18);
+      grad.addColorStop(0, body);
+      grad.addColorStop(1, wing);
+      rrPath(c, -7, -20, 14, 38, 7);
+      c.fillStyle = grad; c.fill();
+      c.fillStyle = "rgba(255,255,255,0.45)";
+      var pw3 = REDUCED ? 12 : 10 + Math.sin(t / 30 + e.phase) * 2.5;
+      rrPath(c, -pw3, -24, pw3 * 2, 3.4, 2); c.fill();
+      c.restore();
+      /* the pilot sticker sits un-rotated on top of the airframe */
+      drawFaceDisc(c, e.face, e.x, e.y - 2, big ? 21 : med ? 14 : 10.5);
+      if ((med || big) && e.hp < e.maxHp) {
+        /* damage bar */
+        var bw = e.r * 2;
+        c.fillStyle = "rgba(5,5,20,0.6)";
+        c.fillRect(e.x - bw / 2, e.y - e.r - 12, bw, 5);
+        c.fillStyle = big ? "#ff5d73" : "#f5c542";
+        c.fillRect(e.x - bw / 2, e.y - e.r - 12, bw * Math.max(0, e.hp / e.maxHp), 5);
+      }
+    }
+    function draw(t) {
+      ctx.setTransform(scaleK, 0, 0, scaleK, 0, 0);
+      if (shakeT > 0 && !REDUCED) {
+        ctx.translate((Math.random() - 0.5) * 7 * shakeT, (Math.random() - 0.5) * 7 * shakeT);
+      }
+      /* the Pacific, scrolling beneath you */
+      var og = ctx.createLinearGradient(0, 0, 0, H);
+      og.addColorStop(0, "#0d3550");
+      og.addColorStop(0.5, "#0a2c46");
+      og.addColorStop(1, "#082238");
+      ctx.fillStyle = og;
+      ctx.fillRect(-10, -10, W + 20, H + 20);
+      for (var i = 0; i < seaSpots.length; i++) {
+        var sp = seaSpots[i];
+        var yy = ((sp.y + bgY) % H + H) % H;
+        if (sp.island) {
+          ctx.fillStyle = "rgba(214, 186, 120, 0.85)";
+          ctx.beginPath(); ctx.ellipse(sp.x, yy, sp.r, sp.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(58, 140, 84, 0.9)";
+          ctx.beginPath(); ctx.ellipse(sp.x, yy, sp.r * 0.68, sp.r * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = "rgba(111, 211, 255, 0.07)";
+          ctx.beginPath(); ctx.ellipse(sp.x, yy, sp.r, sp.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      /* pickups */
+      for (var q = 0; q < pickups.length; q++) {
+        var pk = pickups[q];
+        if (pk.kind === "pow") {
+          ctx.save();
+          ctx.shadowColor = "rgba(245,197,66,0.9)";
+          ctx.shadowBlur = 12;
+          rrPath(ctx, pk.x - 15, pk.y - 12, 30, 24, 6);
+          ctx.fillStyle = "#f5c542";
+          ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = "#241a00";
+          ctx.font = "900 12px Nunito, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("POW", pk.x, pk.y + 4.5);
+        } else {
+          ctx.save();
+          ctx.shadowColor = "rgba(245,197,66,0.9)";
+          ctx.shadowBlur = 12;
+          drawStar(ctx, pk.x, pk.y, REDUCED ? 11 : 11 + Math.sin(t / 130 + pk.x) * 1.6, "#ffe89a");
+          ctx.restore();
+        }
+      }
+      /* enemies, then their fire, then yours */
+      for (var j = 0; j < enemies.length; j++) drawEnemyPlane(ctx, enemies[j], t);
+      for (var k = 0; k < ebullets.length; k++) {
+        var eb = ebullets[k];
+        ctx.save();
+        ctx.shadowColor = "rgba(255,93,115,0.95)";
+        ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(eb.x, eb.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff8fa3";
+        ctx.fill();
+        ctx.restore();
+      }
+      for (var b = 0; b < bullets.length; b++) {
+        var bl = bullets[b];
+        ctx.save();
+        ctx.shadowColor = "rgba(255,232,154,0.95)";
+        ctx.shadowBlur = 7;
+        rrPath(ctx, bl.x - 2, bl.y - 7, 4, 12, 2);
+        ctx.fillStyle = "#ffe89a";
+        ctx.fill();
+        ctx.restore();
+      }
+      /* particles */
+      for (var f = 0; f < parts.length; f++) {
+        var p = parts[f];
+        ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+        ctx.fillStyle = p.col;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      /* you */
+      if (player.alive && state !== "ready" && state !== "over") drawPlayerPlane(ctx, t);
+      /* loop pips, bottom-left (the button sits bottom-right) */
+      if (state === "playing" || state === "clear") {
+        ctx.fillStyle = "rgba(244,242,255,0.75)";
+        ctx.font = "800 10px Nunito, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("LOOPS", 12, H - 14);
+        for (var lp = 0; lp < 3; lp++) {
+          ctx.beginPath();
+          ctx.arc(52 + lp * 15, H - 18, 5, 0, Math.PI * 2);
+          if (lp < loops) { ctx.fillStyle = "#f5c542"; ctx.fill(); }
+          else { ctx.strokeStyle = "rgba(244,242,255,0.5)"; ctx.lineWidth = 1.4; ctx.stroke(); }
+        }
+      }
+    }
+    var lastT = 0;
+    function loop(t) {
+      requestAnimationFrame(loop);
+      if (!lastT) lastT = t;
+      var dt = Math.min((t - lastT) / 1000, 0.05);
+      lastT = t;
+      if (state === "playing" || state === "clear") update(dt);
+      else if (state === "ready" || state === "over") {
+        /* the sea keeps rolling behind the cards */
+        bgY = (bgY + SCROLL * dt) % H;
+      }
+      draw(t);
+    }
+
+    /* ================= input ================= */
+    /* Drag to fly: the plane follows your finger, riding a little
+       above it so your thumb never covers the plane. The mouse steers
+       the same way. Keys steer too, and Space loops the loop. */
+    var pointer = { active: false, x: W / 2, y: H - 110 };
+    var keys = { left: false, right: false, up: false, down: false };
+    function pointerPos(e) {
+      var rect = canvas.getBoundingClientRect();
+      var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+      var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.max(0, Math.min(W, (cx - rect.left) * (W / rect.width))),
+        y: Math.max(0, Math.min(H, (cy - rect.top) * (H / rect.height)))
+      };
+    }
+    canvas.addEventListener("touchstart", function (e) {
+      e.preventDefault();
+      ac();
+      if (state === "paused") { resumeGame(); return; }
+      var p = pointerPos(e);
+      pointer.active = true;
+      pointer.x = p.x; pointer.y = p.y - 64;
+    }, { passive: false });
+    canvas.addEventListener("touchmove", function (e) {
+      e.preventDefault();
+      var p = pointerPos(e);
+      pointer.active = true;
+      pointer.x = p.x; pointer.y = p.y - 64;
+    }, { passive: false });
+    canvas.addEventListener("touchend", function (e) {
+      e.preventDefault();
+      pointer.active = false;
+    }, { passive: false });
+    canvas.addEventListener("mousemove", function (e) {
+      if (state !== "playing" && state !== "clear") return;
+      var p = pointerPos(e);
+      pointer.active = true;
+      pointer.x = p.x; pointer.y = p.y;
+    });
+    canvas.addEventListener("mousedown", function () {
+      ac();
+      if (state === "paused") resumeGame();
+    });
+    $("pauseVeil").addEventListener("click", function () { resumeGame(); });
+    $("loopBtn").addEventListener("click", function () { ac(); tryLoop(); });
+    document.addEventListener("keydown", function (e) {
+      var k = e.key;
+      if (k === "ArrowLeft" || k === "a") { keys.left = true; e.preventDefault(); }
+      else if (k === "ArrowRight" || k === "d") { keys.right = true; e.preventDefault(); }
+      else if (k === "ArrowUp" || k === "w") { keys.up = true; e.preventDefault(); }
+      else if (k === "ArrowDown" || k === "s") { keys.down = true; e.preventDefault(); }
+      else if (k === " ") {
+        ac();
+        if (state === "paused") resumeGame();
+        else tryLoop();
+        e.preventDefault();
+      } else if (k === "Enter" && state === "paused") {
+        resumeGame();
+        e.preventDefault();
+      }
+    });
+    document.addEventListener("keyup", function (e) {
+      var k = e.key;
+      if (k === "ArrowLeft" || k === "a") keys.left = false;
+      else if (k === "ArrowRight" || k === "d") keys.right = false;
+      else if (k === "ArrowUp" || k === "w") keys.up = false;
+      else if (k === "ArrowDown" || k === "s") keys.down = false;
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) pauseGame();
+    });
+    $("pauseBtn").addEventListener("click", function () {
+      if (state === "paused") resumeGame();
+      else pauseGame();
+    });
+    $("startBtn").addEventListener("click", function () { startGame(); });
+    $("againBtn").addEventListener("click", function () { startGame(); });
+    /* in-game New Game: instant restart with a fresh sky */
+    $("newGameBtn").addEventListener("click", function () {
+      if (state === "playing" || state === "paused" || state === "clear") {
+        if (state === "paused") resumeGame();
+        startGame();
+      }
+    });
+
+    /* ================= leaderboard (Firebase, lazy) ================= */
+    var FB_CONFIG = {"apiKey":"AIzaSyAWRIgijYLkeNefIhqA_MS8W5YpEfRjQs0","authDomain":"quantum-inu-games.firebaseapp.com","projectId":"quantum-inu-games","storageBucket":"quantum-inu-games.firebasestorage.app","messagingSenderId":"996089422788","appId":"1:996089422788:web:3c0917eeb3d1fdd1acba91"};
+    var fbPromise = null;
+    function loadFirebase() {
+      if (!fbPromise) {
+        fbPromise = (async function () {
+          var appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+          var fsMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+          var app = appMod.initializeApp(FB_CONFIG);
+          return { db: fsMod.getFirestore(app), fs: fsMod };
+        })();
+      }
+      return fbPromise;
+    }
+    var BLOCKED = ["fuck","shit","bitch","cunt","dick","cock","pussy","porn","sex","nude","naked","boob","tits","cum","anal","whore","slut","fag","nigger","nigga","vagina","penis","dildo","horny","hentai","onlyfans","wank","jizz","boner","rape","pedo","incest","blowjob","asshole","twat"];
+    var LEET = {"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","!":"i"};
+    function nameBlocked(name) {
+      var n = String(name).toLowerCase().split("").map(function (ch) { return LEET[ch] || ch; }).join("").replace(/[^a-z]/g, "");
+      return BLOCKED.some(function (w) { return n.indexOf(w) !== -1; });
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (ch) {
+        return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+      });
+    }
+    function boardHTML(rows, myName, myScore) {
+      if (!rows.length) return "<div class='board-note'>No scores yet — be the first on the board!</div>";
+      var marked = false;
+      var html = "<table class='board'><tr><th>#</th><th>Name</th><th class='r'>Score</th></tr>";
+      rows.forEach(function (r, i) {
+        var me = !marked && myName != null && r.name === myName && r.score === myScore;
+        if (me) marked = true;
+        html += "<tr" + (me ? " class='me'" : "") + "><td>" + (i + 1) + "</td><td>" + esc(r.name) + "</td><td class='r'>" + r.score + "</td></tr>";
+      });
+      return html + "</table>";
+    }
+    async function fetchBoard() {
+      var fb = await loadFirebase();
+      var q = fb.fs.query(fb.fs.collection(fb.db, "scores"), fb.fs.orderBy("score", "desc"), fb.fs.limit(50));
+      var snap = await fb.fs.getDocs(q);
+      var rows = [];
+      snap.forEach(function (d) {
+        var v = d.data();
+        if (v && v.game === "1942" && typeof v.score === "number" && typeof v.name === "string" && !nameBlocked(v.name)) {
+          rows.push({ name: v.name, score: v.score });
+        }
+      });
+      return rows.slice(0, 10);
+    }
+    $("boardBtn").addEventListener("click", async function () {
+      if (state === "playing" || state === "clear") pauseGame(); /* never let the sky fly while reading the board */
+      $("boardOverlay").classList.add("open");
+      var body = $("boardBody");
+      body.innerHTML = "<div class='board-note'>Loading…</div>";
+      try { body.innerHTML = boardHTML(await fetchBoard(), null, null); }
+      catch (e) { body.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+    });
+    document.querySelectorAll("[data-close]").forEach(function (btn) {
+      btn.addEventListener("click", function () { $(btn.dataset.close).classList.remove("open"); });
+    });
+    document.querySelectorAll(".overlay").forEach(function (ov) {
+      ov.addEventListener("click", function (e) { if (e.target === ov && ov.id === "boardOverlay") ov.classList.remove("open"); });
+    });
+    $("lbForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (submitted) return;
+      var name = $("lbName").value.trim();
+      var msg = $("lbMsg");
+      if (!name) { msg.textContent = "Type a name first"; msg.className = "lb-msg err"; return; }
+      if (nameBlocked(name)) {
+        msg.textContent = "That name isn't allowed — pick another";
+        msg.className = "lb-msg err"; tone(160, 0.15, "sawtooth", 0.08); return;
+      }
+      var btn = $("lbSubmit"); btn.disabled = true; btn.textContent = "Submitting…";
+      try {
+        try { localStorage.setItem("qi-lb-name", name); } catch (err) {}
+        var fb = await loadFirebase();
+        await fb.fs.addDoc(fb.fs.collection(fb.db, "scores"), {
+          name: name, score: score, game: "1942", ts: fb.fs.serverTimestamp()
+        });
+        submitted = true;
+        msg.textContent = "Score submitted!"; msg.className = "lb-msg ok";
+        btn.textContent = "Submitted ✓";
+        sfx.clear();
+        try { $("overBoard").innerHTML = boardHTML(await fetchBoard(), name, score); }
+        catch (err) { $("overBoard").innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+      } catch (err) {
+        msg.textContent = "Leaderboard unavailable right now"; msg.className = "lb-msg err";
+        btn.disabled = false; btn.textContent = "Submit Score";
+      }
+    });
+
+    /* ================= like button ================= */
+    /* Same heart as the site game cards: one doc per game in the
+       `likes` collection, count moved in ±1 steps only, and the
+       player's own like remembered in localStorage. */
+    var likeBusy = false;
+    function likedBefore() {
+      try { return localStorage.getItem("qi-liked-1942") === "1"; } catch (e) { return false; }
+    }
+    function paintLike(count) {
+      var heart = $("likeBtn").querySelector(".heart");
+      heart.textContent = likedBefore() ? "❤️" : "🤍";
+      if (typeof count === "number") $("likeCount").textContent = count;
+    }
+    async function loadLike() {
+      paintLike();
+      try {
+        var fb = await loadFirebase();
+        var snap = await fb.fs.getDoc(fb.fs.doc(fb.db, "likes", "1942"));
+        paintLike(snap.exists() ? (snap.data().count || 0) : 0);
+      } catch (e) { $("likeCount").textContent = "–"; }
+    }
+    $("likeBtn").addEventListener("click", async function () {
+      if (likeBusy) return;
+      likeBusy = true;
+      var was = likedBefore();
+      var delta = was ? -1 : 1;
+      try {
+        var fb = await loadFirebase();
+        var ref = fb.fs.doc(fb.db, "likes", "1942");
+        try {
+          await fb.fs.updateDoc(ref, { count: fb.fs.increment(delta) });
+        } catch (e1) {
+          /* first-ever like: the doc doesn't exist yet, create it */
+          await fb.fs.setDoc(ref, { count: Math.max(0, delta) }, { merge: true });
+        }
+        var snap = await fb.fs.getDoc(ref);
+        var c = snap.exists() ? (snap.data().count || 0) : 0;
+        try {
+          if (was) localStorage.removeItem("qi-liked-1942");
+          else localStorage.setItem("qi-liked-1942", "1");
+        } catch (e2) {}
+        paintLike(Math.max(0, c));
+        if (!was) sfx.star();
+      } catch (e) { /* leave the heart as it was */ }
+      likeBusy = false;
+    });
+
+    /* ================= init ================= */
+    loadImages();
+    buildLegend();
+    resetGame();
+    state = "ready"; /* the start card owns the stage until TAKE OFF */
+    fitBoard();
+    updateHUD();
+    loadLike();
+    requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
