@@ -479,7 +479,7 @@
        and every draw happens in these units via a scale transform, so
        the game plays identically at any display size. */
     var W = 420, H = 640;
-    var SCROLL = 150; /* ocean scroll speed, logical px per second */
+    var SCROLL = 150; /* starfield scroll speed, logical px per second */
 
     var state = "ready"; /* ready | playing | clear | paused | over */
     var score = 0, stage = 1, lives = 3, kills = 0;
@@ -1099,12 +1099,37 @@
     var canvas = $("game");
     var ctx = canvas.getContext("2d");
     var scaleK = 1;
-    /* ocean dressing: patches of lighter water and the odd island,
-       generated once per tile and wrapped as the sea scrolls */
-    var seaSpots = [];
+    /* galactic dressing: a deep-space starfield and soft nebula
+       clouds, generated once and wrapped as space scrolls past.
+       Stars sit in three parallax layers (far stars drift slowest)
+       and the nebulae drift slowest of all, so the field feels
+       deep without ever competing with planes or bullets. */
+    var starField = [];
+    var nebulaSpots = [];
     (function () {
-      for (var i = 0; i < 26; i++) {
-        seaSpots.push({ x: Math.random() * W, y: Math.random() * H, r: 14 + Math.random() * 42, island: Math.random() < 0.16 });
+      var tints = ["#ffffff", "#ffffff", "#ffffff", "#cfe6ff", "#a7d8ff", "#ffe89a"];
+      for (var i = 0; i < 110; i++) {
+        var layer = i % 3; /* 0 far · 1 mid · 2 near */
+        starField.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: layer === 2 ? 1.5 + Math.random() * 1.1 : layer === 1 ? 1 + Math.random() * 0.8 : 0.6 + Math.random() * 0.6,
+          speed: layer === 2 ? 1 : layer === 1 ? 0.55 : 0.28,
+          phase: Math.random() * Math.PI * 2,
+          col: tints[Math.floor(Math.random() * tints.length)]
+        });
+      }
+      /* nebula palette: violet, cosmic blue, magenta and teal —
+         the QI galaxy colours, kept faint so sprites stay crisp */
+      var nebCols = ["124,58,237", "59,82,246", "37,99,235", "168,38,180", "14,116,233", "109,40,217", "192,38,211", "8,145,178"];
+      for (var n = 0; n < 10; n++) {
+        nebulaSpots.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 90 + Math.random() * 130,
+          col: nebCols[n % nebCols.length],
+          a: 0.13 + Math.random() * 0.09
+        });
       }
     })();
     /* Fit the whole game — title, HUD, board AND the buttons under it —
@@ -1301,26 +1326,40 @@
       if (shakeT > 0 && !REDUCED) {
         ctx.translate((Math.random() - 0.5) * 7 * shakeT, (Math.random() - 0.5) * 7 * shakeT);
       }
-      /* the Pacific, scrolling beneath you */
+      /* deep space, scrolling beneath you: a near-black violet-blue
+         void, soft nebula clouds drifting slowest, then the stars */
       var og = ctx.createLinearGradient(0, 0, 0, H);
-      og.addColorStop(0, "#0d3550");
-      og.addColorStop(0.5, "#0a2c46");
-      og.addColorStop(1, "#082238");
+      og.addColorStop(0, "#070724");
+      og.addColorStop(0.45, "#05051a");
+      og.addColorStop(1, "#02020e");
       ctx.fillStyle = og;
       ctx.fillRect(-10, -10, W + 20, H + 20);
-      for (var i = 0; i < seaSpots.length; i++) {
-        var sp = seaSpots[i];
-        var yy = ((sp.y + bgY) % H + H) % H;
-        if (sp.island) {
-          ctx.fillStyle = "rgba(214, 186, 120, 0.85)";
-          ctx.beginPath(); ctx.ellipse(sp.x, yy, sp.r, sp.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "rgba(58, 140, 84, 0.9)";
-          ctx.beginPath(); ctx.ellipse(sp.x, yy, sp.r * 0.68, sp.r * 0.36, 0, 0, Math.PI * 2); ctx.fill();
-        } else {
-          ctx.fillStyle = "rgba(111, 211, 255, 0.07)";
-          ctx.beginPath(); ctx.ellipse(sp.x, yy, sp.r, sp.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
-        }
+      /* nebulae — large, faint radial glows that wrap with a margin
+         so they fade in and out instead of popping at the edge */
+      for (var ni = 0; ni < nebulaSpots.length; ni++) {
+        var nb = nebulaSpots[ni];
+        var wrapH = H + nb.r * 2;
+        var ny = ((nb.y + bgY * 0.22) % wrapH + wrapH) % wrapH - nb.r;
+        var ng = ctx.createRadialGradient(nb.x, ny, 0, nb.x, ny, nb.r);
+        ng.addColorStop(0, "rgba(" + nb.col + "," + nb.a + ")");
+        ng.addColorStop(0.55, "rgba(" + nb.col + "," + (nb.a * 0.45) + ")");
+        ng.addColorStop(1, "rgba(" + nb.col + ",0)");
+        ctx.fillStyle = ng;
+        ctx.fillRect(nb.x - nb.r, ny - nb.r, nb.r * 2, nb.r * 2);
       }
+      /* stars — three parallax layers, gentle twinkle (steady when
+         reduced motion is on), drawn small so bullets and planes
+         always read clearly on top of them */
+      for (var si = 0; si < starField.length; si++) {
+        var st = starField[si];
+        var sy = ((st.y + bgY * st.speed) % H + H) % H;
+        ctx.globalAlpha = REDUCED ? 0.85 : 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(t / 620 + st.phase));
+        ctx.fillStyle = st.col;
+        ctx.beginPath();
+        ctx.arc(st.x, sy, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
       /* pickups */
       for (var q = 0; q < pickups.length; q++) {
         var pk = pickups[q];
@@ -1400,7 +1439,7 @@
       lastT = t;
       if (state === "playing" || state === "clear") update(dt);
       else if (state === "ready" || state === "over") {
-        /* the sea keeps rolling behind the cards */
+        /* the starfield keeps drifting behind the cards */
         bgY = (bgY + SCROLL * dt) % H;
       }
       draw(t);
