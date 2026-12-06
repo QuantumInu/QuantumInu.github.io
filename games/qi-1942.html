@@ -650,7 +650,7 @@
       e.x = W / 2; e.y = -64;
       e.vy = 62; e.vx = 0;
       e.hp = 70 + stage * 45; e.maxHp = e.hp; e.r = 46; e.pts = 5000;
-      e.fireT = 0.6; e.entered = false;
+      e.fireT = 0.6; e.entered = false; e.fightT = 0;
       bossRef = pushEnemy(e);
       bossActive = true;
       flashMsg("✦ BOSS BOMBER INCOMING ✦");
@@ -879,13 +879,18 @@
       }
       if (state !== "playing") return;
 
-      /* --- the clock: real flying time steps the difficulty up --- */
-      playMs += dt * 1000;
-      if (timeLevel < TIME_MAX && playMs >= nextStepAt) {
-        timeLevel++;
-        nextStepAt = playMs + 30000 + Math.random() * 15000;
-        flashMsg("⚠ MORE INCOMING! ⚠");
-        sfx.alarm();
+      /* --- the clock: real flying time steps the difficulty up ---
+         the clock PAUSES for the whole boss fight: formations are
+         held while the boss is out, so a step (and its MORE INCOMING
+         warning) can never fire when nothing is actually coming */
+      if (!bossActive) {
+        playMs += dt * 1000;
+        if (timeLevel < TIME_MAX && playMs >= nextStepAt) {
+          timeLevel++;
+          nextStepAt = playMs + 30000 + Math.random() * 15000;
+          flashMsg("⚠ MORE INCOMING! ⚠");
+          sfx.alarm();
+        }
       }
 
       /* --- the director --- */
@@ -990,10 +995,16 @@
         } else if (en2.type === "boss") {
           if (!en2.entered) {
             en2.y += en2.vy * dt;
-            if (en2.y >= 104) { en2.entered = true; }
+            if (en2.y >= 104) { en2.entered = true; en2.fightT = 0; }
           } else {
-            en2.x = W / 2 + Math.sin(en2.t * 0.55) * (W / 2 - 84);
-            en2.y = 104 + Math.sin(en2.t * 1.3) * 16;
+            /* fighting movement runs on fightT, which starts at 0
+               the moment the boss arrives — sin(0) = 0 puts it at
+               exactly (W/2, 104), the spot it entered at, so the
+               path is one continuous glide with no snap when the
+               guns open up */
+            en2.fightT += dt;
+            en2.x = W / 2 + Math.sin(en2.fightT * 0.55) * (W / 2 - 84);
+            en2.y = 104 + Math.sin(en2.fightT * 1.3) * 16;
             en2.fireT -= dt;
             if (en2.fireT <= 0 && player.alive) {
               /* alternating aimed shot and three-way fan */
