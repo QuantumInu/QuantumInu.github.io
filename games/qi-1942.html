@@ -481,7 +481,7 @@
     var W = 420, H = 640;
     var SCROLL = 150; /* starfield scroll speed, logical px per second */
 
-    var state = "ready"; /* ready | playing | clear | paused | over */
+    var state = "ready"; /* ready | countdown | playing | clear | paused | over */
     var score = 0, stage = 1, lives = 3, kills = 0;
     var best = 0, submitted = false, bestStored = false;
     var nextExtraAt = 20000;
@@ -505,7 +505,17 @@
     var enemies = [];      /* { x, y, vx, vy, hp, maxHp, type, face, t, phase, fireT, r, pts, group } */
     var pickups = [];      /* { x, y, kind, t } kind: pow | star */
     var parts = [];        /* explosion / spark particles */
-    var bgY = 0;
+    /* total distance the sky has scrolled, in logical px. It grows
+       forever and is NEVER wrapped or reset: every star and nebula
+       position is a pure function of it (each layer mods it by its
+       own period), so no layer can snap when a counter rolls over —
+       that rollover was exactly the old bug, where the shared
+       bgY % H reset threw the slower parallax layers backwards. */
+    var bgDist = 0;
+    /* stage countdown: 3 · 2 · 1 at 0.8s a beat before the sky
+       opens fire at the start of every stage */
+    var cdT = 0;
+    var CD_STEP = 0.8, CD_LEN = CD_STEP * 3;
     var shakeT = 0;
 
     /* stage director: formationsLeft counts down the squadrons; when
@@ -690,6 +700,10 @@
       player.alive = true; player.invulnT = 1.2; player.loopT = 0; player.fireT = 0;
       startStage();
     }
+    function beginCountdown() {
+      cdT = CD_LEN;
+      state = "countdown";
+    }
     function startGame() {
       ac();
       resetGame();
@@ -698,7 +712,7 @@
       $("overOverlay").classList.remove("open");
       $("pauseVeil").classList.remove("show");
       $("pauseBtn").textContent = "PAUSE";
-      state = "playing";
+      beginCountdown();
       flashMsg("STAGE 1");
       updateHUD();
     }
@@ -757,7 +771,7 @@
       stage++;
       loops = Math.min(3, loops + 1);
       startStage();
-      state = "playing";
+      beginCountdown();
       flashMsg("STAGE " + stage);
       updateHUD();
     }
@@ -856,8 +870,35 @@
       }
     }
 
+    /* steering only — shared by live play and the stage countdown
+       (where the player may get into position but nobody fires) */
+    function movePlayer(dt) {
+      var kvx = 0, kvy = 0;
+      if (keys.left) kvx -= 1;
+      if (keys.right) kvx += 1;
+      if (keys.up) kvy -= 1;
+      if (keys.down) kvy += 1;
+      if (kvx || kvy) {
+        var kd = Math.hypot(kvx, kvy);
+        player.x += kvx / kd * 305 * dt;
+        player.y += kvy / kd * 305 * dt;
+        pointer.active = false;
+      } else if (pointer.active) {
+        var dx = pointer.x - player.x, dy = pointer.y - player.y;
+        var dist = Math.hypot(dx, dy);
+        var step = 1500 * dt;
+        if (dist > 2) {
+          var mv = Math.min(dist, step);
+          player.x += dx / dist * mv;
+          player.y += dy / dist * mv;
+        }
+      }
+      player.x = Math.max(20, Math.min(W - 20, player.x));
+      player.y = Math.max(56, Math.min(H - 26, player.y));
+      player.bank = Math.max(-1, Math.min(1, (kvx || (pointer.active ? (pointer.x - player.x) / 40 : 0))));
+    }
     function update(dt) {
-      bgY = (bgY + SCROLL * dt) % H;
+      bgDist += SCROLL * dt;
       if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
       /* particles always drift, even between stages */
       for (var i = parts.length - 1; i >= 0; i--) {
@@ -875,6 +916,16 @@
         ebullets = [];
         if (performance.now() >= clearAt) nextStage();
         stepPickups(dt);
+        return;
+      }
+      if (state === "countdown") {
+        /* the stage is on show and the player may steer into
+           position, but the sky holds everything: no guns on either
+           side, no spawning, no enemy movement until 3 · 2 · 1
+           runs out */
+        if (player.alive) movePlayer(dt);
+        cdT -= dt;
+        if (cdT <= 0) state = "playing";
         return;
       }
       if (state !== "playing") return;
@@ -911,30 +962,7 @@
       if (player.alive) {
         if (player.invulnT > 0) player.invulnT -= dt;
         if (player.loopT > 0) player.loopT -= dt;
-        /* keyboard steering */
-        var kvx = 0, kvy = 0;
-        if (keys.left) kvx -= 1;
-        if (keys.right) kvx += 1;
-        if (keys.up) kvy -= 1;
-        if (keys.down) kvy += 1;
-        if (kvx || kvy) {
-          var kd = Math.hypot(kvx, kvy);
-          player.x += kvx / kd * 305 * dt;
-          player.y += kvy / kd * 305 * dt;
-          pointer.active = false;
-        } else if (pointer.active) {
-          var dx = pointer.x - player.x, dy = pointer.y - player.y;
-          var dist = Math.hypot(dx, dy);
-          var step = 1500 * dt;
-          if (dist > 2) {
-            var mv = Math.min(dist, step);
-            player.x += dx / dist * mv;
-            player.y += dy / dist * mv;
-          }
-        }
-        player.x = Math.max(20, Math.min(W - 20, player.x));
-        player.y = Math.max(56, Math.min(H - 26, player.y));
-        player.bank = Math.max(-1, Math.min(1, (kvx || (pointer.active ? (pointer.x - player.x) / 40 : 0))));
+        movePlayer(dt);
         /* auto-fire (not mid-loop: a looping plane can't shoot) */
         player.fireT -= dt;
         if (player.loopT <= 0 && player.fireT <= 0) {
@@ -1334,30 +1362,47 @@
       og.addColorStop(1, "#02020e");
       ctx.fillStyle = og;
       ctx.fillRect(-10, -10, W + 20, H + 20);
-      /* nebulae — large, faint radial glows that wrap with a margin
-         so they fade in and out instead of popping at the edge */
+      /* nebulae — large, faint radial glows. Each one wraps over
+         its own period (the field height plus its full diameter, so
+         it drifts fully out before its twin drifts in) taken from
+         the never-resetting bgDist: the position is continuous at
+         every wrap, the glow is already at zero alpha at its rim,
+         and the wrap twin is drawn too whenever it touches the
+         field — no pop, no jump, ever */
       for (var ni = 0; ni < nebulaSpots.length; ni++) {
         var nb = nebulaSpots[ni];
         var wrapH = H + nb.r * 2;
-        var ny = ((nb.y + bgY * 0.22) % wrapH + wrapH) % wrapH - nb.r;
-        var ng = ctx.createRadialGradient(nb.x, ny, 0, nb.x, ny, nb.r);
-        ng.addColorStop(0, "rgba(" + nb.col + "," + nb.a + ")");
-        ng.addColorStop(0.55, "rgba(" + nb.col + "," + (nb.a * 0.45) + ")");
-        ng.addColorStop(1, "rgba(" + nb.col + ",0)");
-        ctx.fillStyle = ng;
-        ctx.fillRect(nb.x - nb.r, ny - nb.r, nb.r * 2, nb.r * 2);
+        var ny = ((nb.y + bgDist * 0.22) % wrapH + wrapH) % wrapH - nb.r;
+        for (var no = -1; no <= 1; no++) {
+          var ncy = ny + no * wrapH;
+          if (ncy < -nb.r || ncy > H + nb.r) continue;
+          var ng = ctx.createRadialGradient(nb.x, ncy, 0, nb.x, ncy, nb.r);
+          ng.addColorStop(0, "rgba(" + nb.col + "," + nb.a + ")");
+          ng.addColorStop(0.55, "rgba(" + nb.col + "," + (nb.a * 0.45) + ")");
+          ng.addColorStop(1, "rgba(" + nb.col + ",0)");
+          ctx.fillStyle = ng;
+          ctx.fillRect(nb.x - nb.r, ncy - nb.r, nb.r * 2, nb.r * 2);
+        }
       }
       /* stars — three parallax layers, gentle twinkle (steady when
          reduced motion is on), drawn small so bullets and planes
          always read clearly on top of them */
       for (var si = 0; si < starField.length; si++) {
         var st = starField[si];
-        var sy = ((st.y + bgY * st.speed) % H + H) % H;
+        var sy = ((st.y + bgDist * st.speed) % H + H) % H;
         ctx.globalAlpha = REDUCED ? 0.85 : 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(t / 620 + st.phase));
         ctx.fillStyle = st.col;
-        ctx.beginPath();
-        ctx.arc(st.x, sy, st.r, 0, Math.PI * 2);
-        ctx.fill();
+        /* the same star is drawn on BOTH sides of the wrap seam:
+           as one copy slides off the bottom edge, its twin is
+           already sliding in at the top, so a star crossing the
+           seam is split across the two edges and never pops */
+        for (var so = -1; so <= 1; so++) {
+          var syy = sy + so * H;
+          if (syy < -st.r - 1 || syy > H + st.r + 1) continue;
+          ctx.beginPath();
+          ctx.arc(st.x, syy, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
       /* pickups */
@@ -1418,7 +1463,7 @@
       /* you */
       if (player.alive && state !== "ready" && state !== "over") drawPlayerPlane(ctx, t);
       /* loop pips, bottom-left (the button sits bottom-right) */
-      if (state === "playing" || state === "clear") {
+      if (state === "playing" || state === "clear" || state === "countdown") {
         ctx.fillStyle = "rgba(244,242,255,0.75)";
         ctx.font = "800 10px Nunito, sans-serif";
         ctx.textAlign = "left";
@@ -1430,6 +1475,35 @@
           else { ctx.strokeStyle = "rgba(244,242,255,0.5)"; ctx.lineWidth = 1.4; ctx.stroke(); }
         }
       }
+      /* the stage countdown: one big number, centre stage, with a
+         small settle as each beat lands */
+      if (state === "countdown") {
+        var cn = Math.max(1, Math.min(3, Math.ceil(cdT / CD_STEP)));
+        var beat = (cn * CD_STEP - cdT) / CD_STEP; /* 0..1 through this number */
+        var cs = REDUCED ? 1 : 1.16 - 0.16 * beat;
+        ctx.save();
+        ctx.translate(W / 2, H / 2 - 16);
+        ctx.scale(cs, cs);
+        ctx.font = "800 108px Cinzel, Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(0,0,0,0.7)";
+        ctx.shadowBlur = 20;
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = "rgba(7,7,30,0.85)";
+        ctx.strokeText(String(cn), 0, 0);
+        ctx.fillStyle = "#ffe89a";
+        ctx.fillText(String(cn), 0, 0);
+        ctx.restore();
+        ctx.save();
+        ctx.font = "800 14px Nunito, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(244,242,255,0.85)";
+        ctx.shadowColor = "rgba(0,0,0,0.7)";
+        ctx.shadowBlur = 8;
+        ctx.fillText("GET READY", W / 2, H / 2 + 58);
+        ctx.restore();
+      }
     }
     var lastT = 0;
     function loop(t) {
@@ -1437,10 +1511,10 @@
       if (!lastT) lastT = t;
       var dt = Math.min((t - lastT) / 1000, 0.05);
       lastT = t;
-      if (state === "playing" || state === "clear") update(dt);
+      if (state === "playing" || state === "clear" || state === "countdown") update(dt);
       else if (state === "ready" || state === "over") {
         /* the starfield keeps drifting behind the cards */
-        bgY = (bgY + SCROLL * dt) % H;
+        bgDist += SCROLL * dt;
       }
       draw(t);
     }
@@ -1479,7 +1553,7 @@
       pointer.active = false;
     }, { passive: false });
     canvas.addEventListener("mousemove", function (e) {
-      if (state !== "playing" && state !== "clear") return;
+      if (state !== "playing" && state !== "clear" && state !== "countdown") return;
       var p = pointerPos(e);
       pointer.active = true;
       pointer.x = p.x; pointer.y = p.y;
