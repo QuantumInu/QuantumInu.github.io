@@ -3334,7 +3334,7 @@ document.head.appendChild(updAlertStyle);
 document.body.appendChild(updAlertBtn);
 updAlertBtn.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("cb", Date.now() + ""); location.replace(u.toString()); });
 /* the build stamp: "x-" + the md5 of this page file, stamped in by the publisher at publish time; blank before the first stamp means "unstamped" */
-const HUB_BUILD = "x-e3d5dc2dba";
+const HUB_BUILD = "x-205cc5f63c";
 /* the panel (Jonathan 2026-11-08): the Menu row opens it; the activate control and the online version list live inside */
 let updPanelOpen = false;
 function closeUpdPanel() { updPanelOpen = false; const el = $("updpanel"); if (el) el.style.display = "none"; }
@@ -20736,10 +20736,32 @@ function renderShipPanel() {
 }
 function shipSelect(t) { myShipSel = t; acctShipSave(); if (myDockSlot >= 0 && db) db.ref("hub/tables/dock/" + myId).update({ t: shipVisTier(), ts: srvNow() }).catch(() => {}); renderShipPanel(); sfxClick(); }
 function shipBuyAsk(tier) { if (!acctUser) { shipShopMsg("Sign in to buy starships."); sfxBad(); return; } const d = SHIP_DEFS[tier]; openBuyConfirm({ kind: "ship", tier }, "🚀 STARSHIP", d.name, d.price, d.price.toLocaleString("en-US")); }
-function shipBuy(tier) { const d = SHIP_DEFS[tier]; if (!d || tier !== myShip + 1) return;
-  if (isOwnerAcct()) { myShip = tier; myShipSel = tier; acctShipSave(); shipShopMsg("Owner — " + d.name + " added free ✓"); renderShipPanel(); return; } /* the owners take their ships free, exactly like boards and weapons */
-  pullChips().then(bal => { if (bal < d.price) { shipShopMsg("Not enough chips — need 🪙 " + d.price.toLocaleString("en-US")); sfxBad(); return; } addChips(-d.price); myShip = tier; myShipSel = tier; acctShipSave(); shipShopMsg(d.name + " is yours 🚀"); sfxCoin(); renderShipPanel(); /* SHIP BUY FIX (2026-12-06): this line used to chain .then() off addChips — but addChips is synchronous and returns nothing, so the .then threw AFTER the chips were taken and the ship was never granted or saved. Every other shop calls addChips plain; the owner path skipped this branch entirely (free ships), which is why only regular players hit it: charged full price, no ship, ladder stuck on Basic */ });
+function shipBuy(tier) { const d = SHIP_DEFS[tier]; if (!d || tier !== myShip + 1 || shipAnim) return;
+  if (isOwnerAcct()) { closeShipPanel(); sfxMonChing(); startShipAnim(tier - 1, tier); return; } /* the owners take their ships free, exactly like boards and weapons \u2014 but the transform show plays for them too, the space upgrades' own discipline */
+  pullChips().then(bal => { if (bal < d.price) { shipShopMsg("Not enough chips \u2014 need \U0001FA99 " + d.price.toLocaleString("en-US")); sfxBad(); return; } addChips(-d.price); closeShipPanel(); sfxMonChing(); startShipAnim(tier - 1, tier); }); /* the debit lands at confirm and the ship lands when the show ends (endShipAnim), the evolution's own order \u2014 and the debit itself is the plain synchronous addChips every other shop uses: the 2026-12-06 fix, after the old .then() chain charged regular players and granted nothing */
 }
+
+/* ---- the STARSHIP TRANSFORM: the weapon transform's own show on the shared #evooverlay \u2014 the old tier shakes and flashes, morphs through the new tier's black silhouette, then bursts into colour with sparkles and the line; same clock (5600ms), same sounds (sfxEvoRise + sfxEvoReveal), and the ship lands in endShipAnim when the show ends (Jonathan 2026-12-06: "add the upgrade animation like other weapons") ---- */
+let shipAnim = null;
+function startShipAnim(from, to) {
+  shipAnim = { from: from, to: to, t0: performance.now(), swapped: false, burst: false };
+  const im = $("evoimg"); im.src = SPACE_SPRITES.ships[from]; im.style.filter = ""; im.style.transform = ""; im.style.objectViewBox = "";
+  $("evotext").textContent = "";
+  const sp = $("evospark"); if (sp) sp.innerHTML = "";
+  $("evooverlay").style.display = "flex";
+  sfxEvoRise();
+  requestAnimationFrame(shipAnimTick);
+}
+function shipAnimTick() { /* phase for phase the weapon tick: shake 0\u20132400, morph 2400\u20133300, burst 3300\u20135600, end at 5600 on the plain wall clock */
+  if (!shipAnim) return;
+  const a = shipAnim, el = performance.now() - a.t0, im = $("evoimg");
+  if (el < 2400) { const p = el / 2400; const jx = (Math.random() - 0.5) * (4 + p * 16), jy = (Math.random() - 0.5) * (4 + p * 10); const white = Math.floor(el / Math.max(55, 270 - p * 215)) % 2 === 0; im.style.filter = white ? "brightness(0) invert(1)" : ""; im.style.transform = "translate(" + jx.toFixed(1) + "px," + jy.toFixed(1) + "px)"; requestAnimationFrame(shipAnimTick); }
+  else if (el < 3300) { if (!a.swapped) { a.swapped = true; im.src = SPACE_SPRITES.ships[a.to]; } const p = (el - 2400) / 900; im.style.filter = "brightness(0)"; im.style.transform = "scale(" + (1 + p * 0.18).toFixed(3) + ")"; requestAnimationFrame(shipAnimTick); }
+  else if (el < 5600) { if (!a.burst) { a.burst = true; im.style.filter = ""; im.style.transform = "scale(1.18)"; $("evotext").textContent = "\u{1F389} Your starship transformed into the " + SHIP_DEFS[a.to].name + "!"; spawnEvoSparkles(); sfxEvoReveal(); } requestAnimationFrame(shipAnimTick); }
+  else endShipAnim();
+}
+function endShipAnim() { if (!shipAnim) return; const a = shipAnim; shipAnim = null; $("evooverlay").style.display = "none"; myShip = a.to; myShipSel = a.to; acctShipSave(); if (myDockSlot >= 0 && db) db.ref("hub/tables/dock/" + myId).update({ t: shipVisTier(), ts: srvNow() }); } /* the new ship lands NOW \u2014 after the show, in the evolution's own order; a docked hull wears the new tier on the spot */
+
 
 /* ---------- scene moves ---------- */
 function toDockBay() { stopAllTones(); shipStowForTeleport(); dockNetInit(); me.scene = "dockbay"; me.x = 150; me.y = DOCKEXIT.y; voiceReset(); sfxChime(); publish(true); } /* the HQ door entry — its left-wall landing by DOCKEXIT is UNCHANGED; what it gains is the room-transition law every other door in the game already obeys (ADDITION E): stopAllTones on the way through and the sfxChime door sound */
