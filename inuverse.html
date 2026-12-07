@@ -1600,7 +1600,7 @@ function publish(force) {
 /* heartbeat independent of the render loop, so a throttled/backgrounded tab stays visible to others */
 setInterval(() => { if (entered) publish(false); }, 2500);
 /* ============ IDLE LOGOUT (Jonathan 2026-11-15 — "open tab is not awake world"): an untouched client is NOT an awake player. (1) Presence keeps refreshing for the whole idle period (CHANGED 2026-11-17 at his word — "people are disappearing after 1 minute… fix it so it's just the 5 minutes"): the original build stopped publish() after 20s untouched, so the standing 45s staleness rule retired the player from every roster at ~65s; that publish stop is REMOVED — an untouched player now stays on every roster until the logout below, and the server referees stay awake for him until then too, the accepted cost of the change. (2) At IDLE_LIMIT_MS untouched, the player is logged out properly: presence removed, page reloaded back to the enter gate — auth persistence is NONE by his standing choice, so the reload IS the whole logout, the same state a manual refresh leaves. (3) The topbar carries the standing readout he asked for: "Idle Logout: M:SS", sitting at 5:00 while active, ticking down while idle. Movement counts as activity on purpose: a held joystick fires no fresh input events, but the position it publishes changes every step — the ticker samples it. (4) RETURN RULE (added later the same day at his report — a swiped-away iOS tab came back with a fresh 5:00): the wall clock (Date.now) is kept next to the monotonic one, and any return or first input after the full limit away logs out instead of resetting — see idleTouch. The presence record's shape is untouched: no field added, removed or renamed anywhere in this block ============ */
-const IDLE_LIMIT_MS = 300000; /* his five minutes — the ONLY idle removal there is (2026-11-17: the 20s publish stop that stood beside it, IDLE_PUB_STOP_MS, is gone at his word) */
+const IDLE_LIMIT_MS = 600000; /* his ten minutes (raised from five at his word 2026-12-06) — the ONLY idle removal there is (2026-11-17: the 20s publish stop that stood beside it, IDLE_PUB_STOP_MS, is gone at his word) */
 let lastActT = performance.now(), lastActWallT = Date.now(), lastActX = null, lastActY = null, lastActScene = "", idleGone = false;
 const idleEl = document.getElementById("idlelogout");
 function idleMs() { return performance.now() - lastActT; }
@@ -3329,7 +3329,7 @@ document.head.appendChild(updAlertStyle);
 document.body.appendChild(updAlertBtn);
 updAlertBtn.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("cb", Date.now() + ""); location.replace(u.toString()); });
 /* the build stamp: "x-" + the md5 of this page file, stamped in by the publisher at publish time; blank before the first stamp means "unstamped" */
-const HUB_BUILD = "x-b145cd19be";
+const HUB_BUILD = "x-b91eec1a65";
 /* the panel (Jonathan 2026-11-08): the Menu row opens it; the activate control and the online version list live inside */
 let updPanelOpen = false;
 function closeUpdPanel() { updPanelOpen = false; const el = $("updpanel"); if (el) el.style.display = "none"; }
