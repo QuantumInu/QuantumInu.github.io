@@ -181,7 +181,7 @@
   .pfp { margin-top:22px; width:100%; background:rgba(255,255,255,.85); border:1.5px solid rgba(10,12,48,.5);
     border-radius:24px; box-shadow:0 14px 30px rgba(96,90,200,.15), inset 0 1px 0 #fff; padding:20px 18px 16px; }
   .pfp-title { font-family:'Montserrat',sans-serif; font-weight:900; font-style:italic; font-size:clamp(19px,5.4vw,24px); color:#0a1445; }
-  .pfp-stage { margin:16px auto 0; width:min(100%,300px); aspect-ratio:1/1; position:relative; overflow:hidden; border-radius:26%;
+  .pfp-stage { margin:16px auto 0; width:min(100%,300px); aspect-ratio:1/1; position:relative; overflow:hidden; border-radius:50%;
     box-shadow:0 18px 36px rgba(40,40,160,.35), 0 0 0 6px rgba(255,255,255,.9), 0 0 0 7px rgba(150,150,230,.3); transition:border-radius .4s ease; }
   .pfp-stage.circle { border-radius:50%; }
   .pfp-stage .pbg { position:absolute; inset:0; }
@@ -195,10 +195,9 @@
   .pfp-stage .neon { position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0; transition:opacity .3s;
     box-shadow:inset 0 0 0 6px rgba(255,255,255,.9), inset 0 0 40px 8px rgba(140,120,255,.9), inset 0 0 90px 10px rgba(80,160,255,.6); }
   .pfp-stage.neon-on .neon { opacity:1; }
-  .pfp-stage .pbadge { position:absolute; left:50%; bottom:6%; transform:translateX(-50%); max-width:88%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-    font-family:'Montserrat',sans-serif; font-weight:900; font-style:italic; font-size:15px; color:#fff; padding:8px 16px; border-radius:999px;
-    background:linear-gradient(100deg,#2a4dff,#a04dff); box-shadow:0 10px 24px rgba(60,40,200,.55); }
-  .pfp-stage .pbadge.off { display:none; }
+  .pfp-stage .parc { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; filter:drop-shadow(0 2px 5px rgba(10,16,64,.55)); }
+  .pfp-stage .parc text { font-family:'Montserrat',sans-serif; font-weight:900; font-style:italic; font-size:20px; fill:#fff; letter-spacing:2px; }
+  .pfp-stage .parc.off { display:none; }
 
   .pfp-zoom-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
   .pfp-zoom-row input { flex:1; accent-color:#5a3df0; height:4px; cursor:pointer; }
@@ -360,7 +359,10 @@
       <div class="pbg nebula" id="pfpBg"></div>
       <img class="pup" id="pfpPup" src="assets/landing-hero2.png" alt="Quantum Inu">
       <div class="neon"></div>
-      <div class="pbadge" id="pfpBadge">QUANTUM INU</div>
+      <svg class="parc" id="pfpArc" viewBox="0 0 300 300" aria-hidden="true">
+        <defs><path id="pfpArcPath" d="M 32,150 A 118,118 0 0 1 268,150" fill="none"/></defs>
+        <text><textPath href="#pfpArcPath" startOffset="50%" text-anchor="middle" id="pfpArcText">QUANTUM INU</textPath></text>
+      </svg>
     </div>
     <div class="pfp-ctl">
       <h4>BACKGROUND</h4>
@@ -374,8 +376,6 @@
       </div>
       <h4>FRAME</h4>
       <div class="pfp-opts" id="pfpShapeOpts">
-        <button type="button" class="popt on" data-shape="round">Rounded</button>
-        <button type="button" class="popt" data-shape="circle">Circle</button>
         <button type="button" class="popt" data-fx="neon">Neon frame</button>
       </div>
       <h4>ZOOM</h4>
@@ -902,11 +902,17 @@
   var stage = document.getElementById('pfpStage');
   var bgEl = document.getElementById('pfpBg');
   var pupEl = document.getElementById('pfpPup');
-  var badgeEl = document.getElementById('pfpBadge');
+  var badgeEl = document.getElementById('pfpArc');
+  var arcTextEl = document.getElementById('pfpArcText');
+  function fitArc(){
+    var t = badgeText.value || "QUANTUM INU";
+    arcTextEl.textContent = t;
+    arcTextEl.style.fontSize = (t.length <= 12 ? 20 : t.length <= 18 ? 17 : 14.5) + "px";
+  }
   var badgeText = document.getElementById('pfpBadgeText');
   var badgeToggle = document.getElementById('pfpBadgeToggle');
   var BGS = ["nebula","space","grid","aurora","gold","white"];
-  var curBg = "nebula", curShape = "round", neon = false, badgeOn = true;
+  var curBg = "nebula", curShape = "circle", neon = false, badgeOn = true;
   var zoom = 1;
   var zoomEl = document.getElementById('pfpZoom');
   var zoomVal = document.getElementById('pfpZoomVal');
@@ -944,7 +950,7 @@
     }
   });
   badgeText.addEventListener('input', function(){
-    badgeEl.textContent = badgeText.value || "QUANTUM INU";
+    fitArc();
   });
   badgeToggle.addEventListener('click', function(){
     badgeOn = !badgeOn;
@@ -952,13 +958,11 @@
     badgeToggle.textContent = badgeOn ? "On" : "Off";
     badgeToggle.classList.toggle('on', badgeOn);
   });
+  fitArc();
   document.getElementById('pfpShuffle').addEventListener('click', function(){
     curBg = BGS[Math.floor(Math.random() * BGS.length)];
     bgEl.className = "pbg " + curBg;
     markOpts(document.getElementById('pfpBgOpts'), 'data-bg', curBg);
-    curShape = Math.random() < 0.5 ? "round" : "circle";
-    stage.classList.toggle('circle', curShape === "circle");
-    markOpts(document.getElementById('pfpShapeOpts'), 'data-shape', curShape);
   });
 
   function drawBg(ctx, S){
@@ -1035,19 +1039,26 @@
         ctx.shadowBlur = 0;
       }
       if (badgeOn) {
-        var text = (badgeText.value || "QUANTUM INU").toUpperCase();
-        ctx.font = "italic 900 44px Montserrat, sans-serif";
-        var tw = ctx.measureText(text).width;
-        var bw = tw + 72, bh = 76, bx = (S - bw) / 2, by = S - bh - S * .06;
-        var bg2 = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-        bg2.addColorStop(0, "#2a4dff"); bg2.addColorStop(1, "#a04dff");
-        ctx.fillStyle = bg2;
-        ctx.beginPath();
-        ctx.moveTo(bx + bh/2, by); ctx.lineTo(bx + bw - bh/2, by); ctx.arc(bx + bw - bh/2, by + bh/2, bh/2, -Math.PI/2, Math.PI/2);
-        ctx.lineTo(bx + bh/2, by + bh); ctx.arc(bx + bh/2, by + bh/2, bh/2, Math.PI/2, Math.PI * 1.5);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(text, S/2, by + bh/2 + 2);
+        var text = badgeText.value || "QUANTUM INU";
+        var fs = text.length <= 12 ? 66 : text.length <= 18 ? 55 : 45;
+        ctx.font = "italic 900 " + fs + "px Montserrat, sans-serif";
+        var R = S * 0.395, cx = S / 2, cy = S / 2;
+        var widths = [], total = 0;
+        for (var ci = 0; ci < text.length; ci++) { var wch = ctx.measureText(text[ci]).width + fs * 0.10; widths.push(wch); total += wch; }
+        var ang = -Math.PI / 2 - (total / 2) / R;
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "rgba(10,16,64,.55)"; ctx.shadowBlur = 10;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (var cj = 0; cj < text.length; cj++) {
+          var a2 = ang + (widths[cj] / 2) / R;
+          ctx.save();
+          ctx.translate(cx + R * Math.cos(a2), cy + R * Math.sin(a2));
+          ctx.rotate(a2 + Math.PI / 2);
+          ctx.fillText(text[cj], 0, 0);
+          ctx.restore();
+          ang += widths[cj] / R;
+        }
+        ctx.shadowBlur = 0;
       }
       ctx.restore();
       cv.toBlob(function(blob){
