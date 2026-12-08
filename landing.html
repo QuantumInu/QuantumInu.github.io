@@ -35,11 +35,22 @@
   .hero { position:relative; width:min(88vw,430px); }
   .hero::before { content:""; position:absolute; inset:-6% -10% auto; height:70%;
     background:radial-gradient(ellipse 60% 55% at 50% 42%, rgba(190,170,255,.5), rgba(140,200,255,.22) 55%, transparent 72%);
-    filter:blur(6px); z-index:0; }
+    filter:blur(6px); z-index:0; animation:heroPulse 5s ease-in-out infinite; }
+  @keyframes heroPulse { 0%,100% { opacity:.75; transform:scale(1); } 50% { opacity:1; transform:scale(1.05); } }
   .hero img { position:relative; z-index:1; width:100%; display:block;
-    -webkit-mask-image:radial-gradient(ellipse 72% 68% at 50% 46%, #000 58%, transparent 98%);
-            mask-image:radial-gradient(ellipse 72% 68% at 50% 46%, #000 58%, transparent 98%);
+    -webkit-mask-image:radial-gradient(ellipse 74% 70% at 50% 46%, #000 55%, transparent 97%);
+            mask-image:radial-gradient(ellipse 74% 70% at 50% 46%, #000 55%, transparent 97%);
   }
+  /* quantum effects: orbiting rings + drifting particles around the hero */
+  .fx { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:visible; }
+  .fx .ring { position:absolute; left:50%; top:33%; border-radius:50%; border:2px solid; transform:translate(-50%,-50%); }
+  .fx .r1 { width:112%; height:36%; border-color:rgba(64,200,255,.55); box-shadow:0 0 18px rgba(64,200,255,.35), inset 0 0 18px rgba(64,200,255,.25); animation:ringSway1 9s ease-in-out infinite; }
+  .fx .r2 { width:104%; height:33%; border-color:rgba(255,110,230,.45); box-shadow:0 0 16px rgba(255,110,230,.3), inset 0 0 16px rgba(255,110,230,.2); animation:ringSway2 11s ease-in-out infinite; }
+  .fx .r3 { width:96%; height:30%; border-color:rgba(150,120,255,.5); box-shadow:0 0 14px rgba(150,120,255,.3), inset 0 0 14px rgba(150,120,255,.2); animation:ringSway1 13s ease-in-out infinite reverse; }
+  @keyframes ringSway1 { 0%,100% { transform:translate(-50%,-50%) rotate(-14deg); } 50% { transform:translate(-50%,-50%) rotate(-6deg); } }
+  @keyframes ringSway2 { 0%,100% { transform:translate(-50%,-50%) rotate(12deg); } 50% { transform:translate(-50%,-50%) rotate(5deg); } }
+  .fx .p { position:absolute; border-radius:50%; background:#fff; opacity:0; animation:ptFloat linear infinite; }
+  @keyframes ptFloat { 0% { transform:translateY(8px) scale(.7); opacity:0; } 18% { opacity:.95; } 55% { opacity:.55; } 100% { transform:translateY(-26px) scale(1.05); opacity:0; } }
 
   h1.title { margin-top:6px; font-family:'Montserrat',sans-serif; font-weight:900; font-style:italic;
     font-size:clamp(38px,10.5vw,54px); letter-spacing:.5px; color:#0a1445; text-align:center; line-height:1.02;
@@ -69,6 +80,8 @@
     box-shadow:0 10px 24px rgba(110,80,255,.38), inset 0 1px 0 rgba(255,255,255,.35); }
   .jup { display:inline-flex; align-items:center; justify-content:center; width:19px; height:19px; border-radius:50%;
     background:rgba(255,255,255,.22); font-style:italic; font-weight:900; font-size:12px; line-height:1; }
+  .fomo-circ { width:24px; height:24px; border-radius:50%; object-fit:cover; flex:none;
+    border:2px solid rgba(255,255,255,.75); box-shadow:0 2px 8px rgba(10,10,60,.35); }
 
   .ca-row { margin-top:22px; display:flex; align-items:center; gap:8px; max-width:100%; }
   .ca-text { font-family:'JetBrains Mono',monospace; font-size:clamp(10.5px,3vw,12.5px); color:#232c5c; letter-spacing:.2px;
@@ -79,7 +92,16 @@
   .ca-copy svg { width:15px; height:15px; }
   .ca-copy.copied { background:#0d1650; color:#fff; }
 
-  .carousel { margin-top:26px; width:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .car-wrap { margin-top:26px; width:100%; display:flex; align-items:center; gap:8px; }
+  .carousel { flex:1; min-width:0; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .car-arrow { display:none; }
+  @media (min-width:700px) {
+    .car-arrow { display:flex; flex:none; width:38px; height:38px; border-radius:50%; border:1px solid rgba(255,255,255,.95);
+      background:rgba(255,255,255,.88); color:#0d1650; align-items:center; justify-content:center; cursor:pointer;
+      box-shadow:0 8px 18px rgba(96,90,200,.16), inset 0 1px 0 #fff; transition:transform .12s ease; }
+    .car-arrow:hover { transform:scale(1.08); }
+    .car-arrow svg { width:17px; height:17px; }
+  }
   .carousel::-webkit-scrollbar { display:none; }
   .track { display:flex; }
   .page { flex:0 0 100%; scroll-snap-align:start; display:flex; gap:12px; padding:2px; }
@@ -117,7 +139,10 @@
 <main class="wrap">
 
   <div class="hero">
-    <img src="assets/landing-hero.jpg" alt="Quantum Inu — the cosmic starlight Shiba Inu with glowing atom rings and a star on his forehead">
+    <img src="assets/landing-hero.png" alt="Quantum Inu — the cosmic starlight Shiba Inu with glowing atom rings and a star on his forehead">
+    <div class="fx" id="heroFx" aria-hidden="true">
+      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+    </div>
   </div>
 
   <h1 class="title">QUANTUM INU</h1>
@@ -132,8 +157,8 @@
     <a class="link-btn" href="https://t.me/QuantumInuOfficial" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.4c.2-1-.6-1.7-1.5-1.3L2.7 9.6c-1 .4-1 1.9.1 2.2l4.3 1.3 1.7 5.2c.3.9 1.4 1.1 2 .4l2.4-2.3 4.6 3.4c.8.6 2 .2 2.2-.8l1.9-14.6zM8.4 12.7l9.3-5.9c.2-.1.4.2.2.3l-7.8 7.1-.3 3-1.4-4.5z"/></svg>
       TELEGRAM</a>
-    <a class="link-btn buy" href="https://jup.ag/swap/SOL-8TiMkgvsrat9tM2esko8zVTt99LZLpefUM4SnZaziXaQ" target="_blank" rel="noopener">
-      BUY ON <span class="jup">J</span></a>
+    <a class="link-btn buy" href="https://fomo.family/coin?address=8TiMkgvsrat9tM2esko8zVTt99LZLpefUM4SnZaziXaQ&amp;chainId=1399811149&amp;source=share_link&amp;r=DreadMark18&amp;t=1796504918" target="_blank" rel="noopener">
+      BUY ON <img class="fomo-circ" src="assets/fomo-logo.png" alt="FOMO"></a>
     <a class="link-btn" href="https://dexscreener.com/solana/8TiMkgvsrat9tM2esko8zVTt99LZLpefUM4SnZaziXaQ" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>
       DEXSCREENER</a>
@@ -146,7 +171,11 @@
     </button>
   </div>
 
-  <div class="carousel" id="statCarousel">
+  <div class="car-wrap">
+    <button class="car-arrow" id="carPrev" type="button" aria-label="Previous stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M15 4 L7 12 L15 20"/></svg>
+    </button>
+    <div class="carousel" id="statCarousel">
     <div class="track">
       <div class="page">
         <div class="stat">
@@ -195,6 +224,9 @@
         </a>
       </div>
     </div>
+    <button class="car-arrow" id="carNext" type="button" aria-label="Next stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M9 4 L17 12 L9 20"/></svg>
+    </button>
   </div>
 
   <div class="dots" id="statDots"><span class="on"></span><span></span><span></span></div>
@@ -338,6 +370,34 @@
     var idx = Math.round(car.scrollLeft / car.clientWidth);
     for (var i = 0; i < dots.length; i++) dots[i].className = (i === idx) ? 'on' : '';
   }, { passive:true });
+
+  // Desktop arrows slide the carousel one page at a time
+  document.getElementById('carPrev').addEventListener('click', function(){
+    car.scrollBy({ left: -car.clientWidth, behavior: 'smooth' });
+  });
+  document.getElementById('carNext').addEventListener('click', function(){
+    car.scrollBy({ left: car.clientWidth, behavior: 'smooth' });
+  });
+
+  // Quantum particles drifting around the hero
+  (function(){
+    var fx = document.getElementById('heroFx');
+    if (!fx) return;
+    var colors = ['#7ee2ff', '#ffaef2', '#c9b8ff', '#ffffff', '#ffe9a8'];
+    for (var i = 0; i < 26; i++) {
+      var s = document.createElement('span');
+      s.className = 'p';
+      var size = 2 + Math.random() * 3.5;
+      s.style.width = size + 'px'; s.style.height = size + 'px';
+      s.style.left = (4 + Math.random() * 92) + '%';
+      s.style.top = (6 + Math.random() * 82) + '%';
+      s.style.background = colors[i % colors.length];
+      s.style.boxShadow = '0 0 ' + (5 + Math.random() * 7) + 'px ' + colors[i % colors.length];
+      s.style.animationDuration = (4 + Math.random() * 6) + 's';
+      s.style.animationDelay = (-Math.random() * 8) + 's';
+      fx.appendChild(s);
+    }
+  })();
 })();
 </script>
 </body>
