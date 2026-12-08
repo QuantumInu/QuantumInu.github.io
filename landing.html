@@ -32,29 +32,13 @@
   }
   .wrap { position:relative; z-index:1; max-width:520px; margin:0 auto; padding:26px 22px 40px; display:flex; flex-direction:column; align-items:center; }
 
-  .hero { position:relative; width:min(88vw,430px); }
-  .hero::before { content:""; position:absolute; inset:-6% -10% auto; height:70%;
-    background:radial-gradient(ellipse 60% 55% at 50% 42%, rgba(190,170,255,.5), rgba(140,200,255,.22) 55%, transparent 72%);
-    filter:blur(6px); z-index:0; animation:heroPulse 5s ease-in-out infinite; }
-  @keyframes heroPulse { 0%,100% { opacity:.75; transform:scale(1); } 50% { opacity:1; transform:scale(1.05); } }
-  .hero .halo { position:absolute; z-index:0; left:50%; top:19%; width:92%; aspect-ratio:1; transform:translate(-50%,-50%);
-    border-radius:50%; pointer-events:none;
-    background:radial-gradient(circle, rgba(255,255,255,.98) 0%, rgba(255,248,224,.85) 34%, rgba(240,236,255,.45) 58%, transparent 72%);
-    box-shadow:0 0 90px 30px rgba(255,246,214,.45);
-    animation:haloPulse 5.5s ease-in-out infinite; }
-  @keyframes haloPulse { 0%,100% { opacity:.8; } 50% { opacity:1; } }
+  .hero { position:relative; width:min(88vw,430px); background:url('assets/showroom-bg.jpg') 50% 16% / cover no-repeat; }
   .hero img { position:relative; z-index:1; width:100%; display:block;
     -webkit-mask-image:radial-gradient(ellipse 74% 70% at 50% 46%, #000 55%, transparent 97%);
             mask-image:radial-gradient(ellipse 74% 70% at 50% 46%, #000 55%, transparent 97%);
   }
   /* quantum effects: orbiting rings + drifting particles around the hero */
   .fx { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:visible; }
-  .fx .ring { position:absolute; left:50%; top:26%; border-radius:50%; border:2px solid; transform:translate(-50%,-50%); }
-  .fx .r1 { width:112%; height:36%; border-color:rgba(64,200,255,.55); box-shadow:0 0 18px rgba(64,200,255,.35), inset 0 0 18px rgba(64,200,255,.25); animation:ringSway1 9s ease-in-out infinite; }
-  .fx .r2 { width:104%; height:33%; border-color:rgba(255,110,230,.45); box-shadow:0 0 16px rgba(255,110,230,.3), inset 0 0 16px rgba(255,110,230,.2); animation:ringSway2 11s ease-in-out infinite; }
-  .fx .r3 { width:96%; height:30%; border-color:rgba(150,120,255,.5); box-shadow:0 0 14px rgba(150,120,255,.3), inset 0 0 14px rgba(150,120,255,.2); animation:ringSway1 13s ease-in-out infinite reverse; }
-  @keyframes ringSway1 { 0%,100% { transform:translate(-50%,-50%) rotate(-14deg); } 50% { transform:translate(-50%,-50%) rotate(-6deg); } }
-  @keyframes ringSway2 { 0%,100% { transform:translate(-50%,-50%) rotate(12deg); } 50% { transform:translate(-50%,-50%) rotate(5deg); } }
   .fx .p { position:absolute; border-radius:50%; background:#fff; opacity:0; animation:ptFloat linear infinite; }
   @keyframes ptFloat { 0% { transform:translateY(8px) scale(.75); opacity:0; } 14% { opacity:1; } 62% { opacity:.9; } 100% { transform:translateY(-30px) scale(1.08); opacity:0; } }
 
@@ -99,7 +83,7 @@
   .ca-copy.copied { background:#0d1650; color:#fff; }
 
   .car-wrap { margin-top:26px; width:100%; position:relative; }
-  .carousel { width:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .carousel { width:100%; overflow:hidden; touch-action:pan-y; cursor:grab; }
   .car-arrow { display:none; }
   @media (min-width:700px) {
     .car-arrow { display:flex; position:absolute; top:50%; transform:translateY(-50%); z-index:5;
@@ -111,9 +95,8 @@
     #carNext { right:-52px; }
     .car-arrow svg { width:17px; height:17px; }
   }
-  .carousel::-webkit-scrollbar { display:none; }
-  .track { display:flex; }
-  .page { flex:0 0 100%; scroll-snap-align:start; display:flex; gap:12px; padding:2px; }
+  .track { display:flex; will-change:transform; }
+  .page { flex:0 0 100%; display:flex; gap:12px; padding:2px; }
   .stat { flex:1; background:rgba(255,255,255,.88); border:1px solid rgba(255,255,255,.95); border-radius:20px;
     box-shadow:0 5px 14px rgba(96,90,200,.08); padding:15px 8px 13px; text-align:center; overflow:hidden; }
   a.stat { text-decoration:none; display:block; }
@@ -166,10 +149,8 @@
 <main class="wrap">
 
   <div class="hero">
-    <span class="halo" aria-hidden="true"></span>
     <img src="assets/landing-hero.png" alt="Quantum Inu — the cosmic starlight Shiba Inu with glowing atom rings and a star on his forehead">
     <div class="fx" id="heroFx" aria-hidden="true">
-      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
     </div>
   </div>
 
@@ -349,7 +330,7 @@
           var days = Math.max(0, Math.floor((Date.now() - earliest) / 86400000));
           document.getElementById('statAge').textContent = days + "d";
         }
-        fitVals(); syncClones();
+        fitVals(); syncCopies();
       })
       .catch(function(){});
   }
@@ -359,7 +340,7 @@
     fetch("https://quantum-inu-games-default-rtdb.firebaseio.com/hub/tables/qistats.json")
       .then(function(r){ return r.json(); })
       .then(function(j){
-        if (j && j.holders) { document.getElementById('statHolders').textContent = fmtNum(+j.holders); fitVals(); syncClones(); }
+        if (j && j.holders) { document.getElementById('statHolders').textContent = fmtNum(+j.holders); fitVals(); syncCopies(); }
       })
       .catch(function(){});
   }
@@ -387,43 +368,76 @@
     var all = root.querySelectorAll('[id]');
     for (var i = 0; i < all.length; i++) all[i].removeAttribute('id');
   }
-  function syncClones(){
+  function syncCopies(){
     var track = document.querySelector('#statCarousel .track');
-    if (!track || track.children.length < 5) return;
-    var pages = track.children;
-    pages[0].innerHTML = pages[pages.length - 2].innerHTML; stripIds(pages[0]);
-    pages[pages.length - 1].innerHTML = pages[1].innerHTML; stripIds(pages[pages.length - 1]);
+    if (!track || track.children.length < 9) return;
+    for (var i = 0; i < 3; i++) {
+      track.children[i + 3].innerHTML = track.children[i].innerHTML;
+      track.children[i + 6].innerHTML = track.children[i].innerHTML;
+    }
   }
 
-  // Looping carousel: edge clones make swipes and arrows cycle back to the start
+  // Infinite carousel: three copies of the pages; drag, swipe or arrows move freely
+  // and it silently recentres to the middle copy after each move, so it never ends.
   var car = document.getElementById('statCarousel');
   var track = car.querySelector('.track');
   var dots = document.getElementById('statDots').children;
-  var pageCount = track.children.length;
-  var realPages = [];
-  for (var rp = 0; rp < pageCount; rp++) realPages.push(track.children[rp]);
-  var headClone = realPages[pageCount - 1].cloneNode(true);
-  var tailClone = realPages[0].cloneNode(true);
-  stripIds(headClone); stripIds(tailClone);
-  track.insertBefore(headClone, realPages[0]);
-  track.appendChild(tailClone);
-  syncClones();
-
+  var origPages = [];
+  for (var op = 0; op < track.children.length; op++) origPages.push(track.children[op]);
+  for (var rep = 0; rep < 2; rep++) {
+    for (var oi = 0; oi < origPages.length; oi++) {
+      var cl = origPages[oi].cloneNode(true); stripIds(cl); track.appendChild(cl);
+    }
+  }
+  var pos = 3, animating = false;
   function pageW(){ return car.clientWidth; }
-  function rawIdx(){ return Math.round(car.scrollLeft / pageW()); }
-  function realIdx(){ var r = rawIdx(); return (((r - 1) % pageCount) + pageCount) % pageCount; }
-  function updateDots(){ var idx = realIdx(); for (var i = 0; i < dots.length; i++) dots[i].className = (i === idx) ? 'on' : ''; }
-  function goTo(r, smooth){ car.scrollTo({ left: r * pageW(), behavior: smooth ? 'smooth' : 'auto' }); }
-  var settleTimer = null;
-  function settle(){ var r = rawIdx(); if (r === 0) goTo(pageCount, false); else if (r === pageCount + 1) goTo(1, false); updateDots(); }
-  car.addEventListener('scroll', function(){ updateDots(); clearTimeout(settleTimer); settleTimer = setTimeout(settle, 90); }, { passive:true });
-  goTo(1, false); updateDots();
-  if (window.requestAnimationFrame) requestAnimationFrame(function(){ goTo(1, false); fitVals(); });
-
-  // Desktop arrows cycle one page at a time (wrapping around the ends)
-  document.getElementById('carPrev').addEventListener('click', function(){ goTo(rawIdx() - 1, true); });
-  document.getElementById('carNext').addEventListener('click', function(){ goTo(rawIdx() + 1, true); });
-  window.addEventListener('resize', function(){ goTo(realIdx() + 1, false); fitVals(); });
+  function render(animate){
+    track.style.transition = animate ? 'transform .38s cubic-bezier(.25,.8,.3,1)' : 'none';
+    track.style.transform = 'translateX(' + (-pos * pageW()) + 'px)';
+    var idx = ((Math.round(pos) % 3) + 3) % 3;
+    for (var i = 0; i < dots.length; i++) dots[i].className = (i === idx) ? 'on' : '';
+  }
+  function recenter(){
+    while (pos < 3) pos += 3;
+    while (pos > 5) pos -= 3;
+    render(false);
+  }
+  function step(d){
+    if (animating) return;
+    animating = true; pos += d; render(true);
+    setTimeout(function(){ animating = false; recenter(); }, 400);
+  }
+  document.getElementById('carPrev').addEventListener('click', function(){ step(-1); });
+  document.getElementById('carNext').addEventListener('click', function(){ step(1); });
+  var dragX = null, dragStart = 0, dragged = false;
+  car.addEventListener('pointerdown', function(e){
+    dragX = e.clientX; dragStart = pos; dragged = false;
+    track.style.transition = 'none';
+    if (car.setPointerCapture) { try { car.setPointerCapture(e.pointerId); } catch (err) {} }
+  });
+  car.addEventListener('pointermove', function(e){
+    if (dragX === null) return;
+    var dx = e.clientX - dragX;
+    if (Math.abs(dx) > 6) dragged = true;
+    pos = dragStart - dx / pageW();
+    render(false);
+  });
+  function dragEnd(e){
+    if (dragX === null) return;
+    var dx = e.clientX - dragX; dragX = null;
+    var target = Math.round(dragStart - dx / pageW());
+    if (dx < -45) target = Math.max(target, dragStart + 1);
+    if (dx > 45) target = Math.min(target, dragStart - 1);
+    pos = target; render(true);
+    setTimeout(recenter, 400);
+    if (dragged) setTimeout(function(){ dragged = false; }, 60);
+  }
+  car.addEventListener('pointerup', dragEnd);
+  car.addEventListener('pointercancel', dragEnd);
+  car.addEventListener('click', function(e){ if (dragged) { e.preventDefault(); e.stopPropagation(); } }, true);
+  window.addEventListener('resize', function(){ render(false); fitVals(); });
+  render(false);
+  if (window.requestAnimationFrame) requestAnimationFrame(function(){ render(false); fitVals(); });
 
   // Quantum particles drifting around the hero
   (function(){
