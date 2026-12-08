@@ -23,9 +23,10 @@
   }
   .bgshow { position:fixed; left:0; top:0; width:100%; height:100vh; height:100dvh; z-index:0; pointer-events:none; overflow:hidden; }
   .bgshow img { width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+  .bgshow img.bgt { display:none; }
   .wrap { position:relative; z-index:1; max-width:520px; margin:0 auto; padding:26px 22px 40px; display:flex; flex-direction:column; align-items:center; }
 
-  .hero { position:relative; width:min(88vw,430px); }
+  .hero { position:relative; width:min(88vw,430px); height:54vh; }
   .hero img { position:relative; z-index:1; width:100%; display:block;
     -webkit-mask-image:linear-gradient(180deg, #000 72%, transparent 99%);
             mask-image:linear-gradient(180deg, #000 72%, transparent 99%);
@@ -158,12 +159,11 @@
   .rrow.on { background:rgba(122,77,255,.08); border-radius:10px; }
   .rrow.on .t b { color:#5a3df0; }
 
-  /* mobile background: the showroom at its natural proportions across the top, fading out at the bottom (desktop unchanged) */
+  /* portrait: the tall scene, still a fixed full-screen background */
   @media (max-width:640px), (orientation:portrait) {
-    .bgshow { height:auto; }
-    .bgshow img { width:100%; height:auto; object-fit:initial;
-      -webkit-mask-image:linear-gradient(180deg, #000 78%, transparent 100%);
-              mask-image:linear-gradient(180deg, #000 78%, transparent 100%); }
+    .bgshow img.bgw { display:none; }
+    .bgshow img.bgt { display:block; }
+    .hero { height:47vh; }
   }
 
   .arcade { margin-top:22px; width:100%; background:rgba(255,255,255,.85); border:1.5px solid rgba(10,12,48,.5);
@@ -242,11 +242,10 @@
 </head>
 <body>
   <div class="sidefx" id="sideFx" aria-hidden="true"></div>
-<div class="bgshow" aria-hidden="true"><img src="assets/showroom-bg.jpg" alt=""></div>
+<div class="bgshow" aria-hidden="true"><img class="bgw" src="assets/scene-wide.png" alt=""><img class="bgt" src="assets/scene-tall.png" alt=""></div>
 <main class="wrap">
 
   <div class="hero">
-    <img src="assets/landing-hero2.png" alt="Quantum Inu — the cosmic starlight Shiba Inu with glowing atom rings and a star on his forehead">
     <div class="fx" id="heroFx" aria-hidden="true">
     </div>
   </div>
@@ -659,8 +658,10 @@
   var starR = document.getElementById('pfpStarR');
   var arcSvgText = document.getElementById('pfpArcSvgText');
   function placeStar(el, off){
-    var x = 150 + 118 * Math.sin(off), y = 150 - 118 * Math.cos(off);
-    el.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
+    var r = 125.5;
+    var x = 150 + r * Math.sin(off), y = 150 - r * Math.cos(off);
+    var deg = off * 180 / Math.PI;
+    el.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + deg.toFixed(1) + ')');
   }
   function fitArc(){
     var t = badgeText.value || "QUANTUM INU";
@@ -827,15 +828,20 @@
         [-1, 1].forEach(function(side){
           ctx.fillStyle = "#a5dcff";
           var sa = -Math.PI / 2 + side * sHalf;
-          var sx = cx + R * Math.cos(sa), sy = cy + R * Math.sin(sa), ss = fs * 0.42;
+          var sr = R + fs * 0.36;
+          var sx = cx + sr * Math.cos(sa), sy = cy + sr * Math.sin(sa), ss = fs * 0.42;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(sa + Math.PI / 2);
           ctx.shadowColor = "rgba(10,16,64,.55)"; ctx.shadowBlur = 10;
           ctx.beginPath();
-          ctx.moveTo(sx, sy - ss);
-          ctx.quadraticCurveTo(sx, sy, sx + ss, sy);
-          ctx.quadraticCurveTo(sx, sy, sx, sy + ss);
-          ctx.quadraticCurveTo(sx, sy, sx - ss, sy);
-          ctx.quadraticCurveTo(sx, sy, sx, sy - ss);
+          ctx.moveTo(0, -ss);
+          ctx.quadraticCurveTo(0, 0, ss, 0);
+          ctx.quadraticCurveTo(0, 0, 0, ss);
+          ctx.quadraticCurveTo(0, 0, -ss, 0);
+          ctx.quadraticCurveTo(0, 0, 0, -ss);
           ctx.closePath(); ctx.fill();
+          ctx.restore();
           ctx.shadowBlur = 0;
         });
       }
