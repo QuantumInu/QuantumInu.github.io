@@ -361,7 +361,9 @@
       <div class="neon"></div>
       <svg class="parc" id="pfpArc" viewBox="0 0 300 300" aria-hidden="true">
         <defs><path id="pfpArcPath" d="M 32,150 A 118,118 0 0 1 268,150" fill="none"/></defs>
-        <text><textPath href="#pfpArcPath" startOffset="50%" text-anchor="middle" id="pfpArcText">QUANTUM INU</textPath></text>
+        <text id="pfpArcSvgText"><textPath href="#pfpArcPath" startOffset="50%" text-anchor="middle" id="pfpArcText">QUANTUM INU</textPath></text>
+        <g id="pfpStarL"><path d="M0,-11 Q0,0 11,0 Q0,0 0,11 Q0,0 -11,0 Q0,0 0,-11 Z" fill="#fff"/></g>
+        <g id="pfpStarR"><path d="M0,-11 Q0,0 11,0 Q0,0 0,11 Q0,0 -11,0 Q0,0 0,-11 Z" fill="#fff"/></g>
       </svg>
     </div>
     <div class="pfp-ctl">
@@ -904,10 +906,23 @@
   var pupEl = document.getElementById('pfpPup');
   var badgeEl = document.getElementById('pfpArc');
   var arcTextEl = document.getElementById('pfpArcText');
+  var starL = document.getElementById('pfpStarL');
+  var starR = document.getElementById('pfpStarR');
+  var arcSvgText = document.getElementById('pfpArcSvgText');
+  function placeStar(el, off){
+    var x = 150 + 118 * Math.sin(off), y = 150 - 118 * Math.cos(off);
+    el.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
+  }
   function fitArc(){
     var t = badgeText.value || "QUANTUM INU";
     arcTextEl.textContent = t;
     arcTextEl.style.fontSize = (t.length <= 12 ? 20 : t.length <= 18 ? 17 : 14.5) + "px";
+    var len = 0;
+    try { len = arcSvgText.getComputedTextLength(); } catch (e) {}
+    if (!len) len = t.length * 13;
+    var half = Math.min(1.25, (len / 2 + 17) / 118);
+    placeStar(starL, -half);
+    placeStar(starR, half);
   }
   var badgeText = document.getElementById('pfpBadgeText');
   var badgeToggle = document.getElementById('pfpBadgeToggle');
@@ -1059,6 +1074,20 @@
           ang += widths[cj] / R;
         }
         ctx.shadowBlur = 0;
+        var sHalf = Math.min(1.25, total / (2 * R) + (fs * 0.55) / R);
+        [-1, 1].forEach(function(side){
+          var sa = -Math.PI / 2 + side * sHalf;
+          var sx = cx + R * Math.cos(sa), sy = cy + R * Math.sin(sa), ss = fs * 0.42;
+          ctx.shadowColor = "rgba(10,16,64,.55)"; ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - ss);
+          ctx.quadraticCurveTo(sx, sy, sx + ss, sy);
+          ctx.quadraticCurveTo(sx, sy, sx, sy + ss);
+          ctx.quadraticCurveTo(sx, sy, sx - ss, sy);
+          ctx.quadraticCurveTo(sx, sy, sx, sy - ss);
+          ctx.closePath(); ctx.fill();
+          ctx.shadowBlur = 0;
+        });
       }
       ctx.restore();
       cv.toBlob(function(blob){
