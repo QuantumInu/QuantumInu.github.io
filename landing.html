@@ -198,6 +198,11 @@
     font-family:'Montserrat',sans-serif; font-weight:900; font-style:italic; font-size:15px; color:#fff; padding:8px 16px; border-radius:999px;
     background:linear-gradient(100deg,#2a4dff,#a04dff); box-shadow:0 10px 24px rgba(60,40,200,.55); }
   .pfp-stage .pbadge.off { display:none; }
+
+  .pfp-zoom-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .pfp-zoom-row input { flex:1; accent-color:#5a3df0; height:4px; cursor:pointer; }
+  .pfp-zoom-row span { font-family:'JetBrains Mono',monospace; font-size:11px; color:#3c4670; min-width:38px; text-align:right; }
+  .pfp-stage .pup { transform-origin:50% 100%; }
   .pfp-ctl { margin-top:18px; }
   .pfp-ctl h4 { font-size:10px; font-weight:700; letter-spacing:2.4px; color:#6a7194; margin-bottom:9px; }
   .pfp-opts { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; }
@@ -371,6 +376,11 @@
         <button type="button" class="popt on" data-shape="round">Rounded</button>
         <button type="button" class="popt" data-shape="circle">Circle</button>
         <button type="button" class="popt" data-fx="neon">Neon frame</button>
+      </div>
+      <h4>ZOOM</h4>
+      <div class="pfp-zoom-row">
+        <input id="pfpZoom" type="range" min="60" max="200" value="100" step="1" aria-label="Zoom the Inu">
+        <span id="pfpZoomVal">100%</span>
       </div>
       <h4>BADGE</h4>
       <div class="pfp-badge-row">
@@ -896,6 +906,14 @@
   var badgeToggle = document.getElementById('pfpBadgeToggle');
   var BGS = ["nebula","space","grid","aurora","gold","white"];
   var curBg = "nebula", curShape = "round", neon = false, badgeOn = true;
+  var zoom = 1;
+  var zoomEl = document.getElementById('pfpZoom');
+  var zoomVal = document.getElementById('pfpZoomVal');
+  zoomEl.addEventListener('input', function(){
+    zoom = zoomEl.value / 100;
+    zoomVal.textContent = zoomEl.value + "%";
+    pupEl.style.transform = "scale(" + zoom + ")";
+  });
 
   function markOpts(el, attr, val){
     var btns = el.children;
@@ -1006,7 +1024,7 @@
     drawBg(ctx, S);
     var img = new Image();
     img.onload = function(){
-      var w = S * .92, h = w * img.height / img.width;
+      var w = S * .92 * zoom, h = w * img.height / img.width;
       ctx.drawImage(img, (S - w) / 2, S - h + S * .06, w, h);
       if (neon) {
         ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 14;
