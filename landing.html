@@ -49,6 +49,11 @@
   .fx .r3 { width:96%; height:30%; border-color:rgba(150,120,255,.5); box-shadow:0 0 14px rgba(150,120,255,.3), inset 0 0 14px rgba(150,120,255,.2); animation:ringSway1 13s ease-in-out infinite reverse; }
   @keyframes ringSway1 { 0%,100% { transform:translate(-50%,-50%) rotate(-14deg); } 50% { transform:translate(-50%,-50%) rotate(-6deg); } }
   @keyframes ringSway2 { 0%,100% { transform:translate(-50%,-50%) rotate(12deg); } 50% { transform:translate(-50%,-50%) rotate(5deg); } }
+  .fx .halo { position:absolute; left:50%; top:0.5%; width:54%; height:14.5%; transform:translateX(-50%);
+    border-radius:50%; border:3px solid rgba(255,216,120,.8);
+    box-shadow:0 0 26px rgba(255,206,92,.65), 0 0 60px rgba(255,190,80,.35), inset 0 0 20px rgba(255,206,92,.45);
+    animation:haloPulse 4.5s ease-in-out infinite; }
+  @keyframes haloPulse { 0%,100% { opacity:.65; } 50% { opacity:1; } }
   .fx .p { position:absolute; border-radius:50%; background:#fff; opacity:0; animation:ptFloat linear infinite; }
   @keyframes ptFloat { 0% { transform:translateY(8px) scale(.7); opacity:0; } 18% { opacity:.95; } 55% { opacity:.55; } 100% { transform:translateY(-26px) scale(1.05); opacity:0; } }
 
@@ -136,15 +141,27 @@
   .pqc-chip svg { width:19px; height:19px; flex:none; color:#5a3df0; }
 
   .foot { margin-top:26px; font-size:11px; color:#8a90b5; letter-spacing:.4px; text-align:center; }
+
+  /* ambient effects in the desktop side sections */
+  .sidefx { display:none; }
+  @media (min-width:900px) {
+    .sidefx { display:block; position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+    .wrap { position:relative; z-index:1; }
+    .sidefx .orb { position:absolute; border-radius:50%; filter:blur(28px); opacity:.5; animation:orbFloat ease-in-out infinite; }
+    @keyframes orbFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-34px); } }
+    .sidefx .sp { position:absolute; border-radius:50%; opacity:0; animation:ptFloat linear infinite; }
+  }
 </style>
 </head>
 <body>
+  <div class="sidefx" id="sideFx" aria-hidden="true"></div>
 <div class="pillars"></div>
 <main class="wrap">
 
   <div class="hero">
     <img src="assets/landing-hero.png" alt="Quantum Inu — the cosmic starlight Shiba Inu with glowing atom rings and a star on his forehead">
     <div class="fx" id="heroFx" aria-hidden="true">
+      <span class="halo"></span>
       <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
     </div>
   </div>
@@ -222,7 +239,7 @@
           <div class="lbl">24H VOLUME</div>
           <div class="val" id="statVol">…</div>
         </div>
-        <a class="stat" href="https://x.com/search?q=8TiMkgvsrat9tM2esko8zVTt99LZLpefUM4SnZaziXaQ" target="_blank" rel="noopener">
+        <a class="stat" href="https://x.com/QIParodyCTO?s=20" target="_blank" rel="noopener">
           <div class="lbl">SEARCH ON</div>
           <div class="xlogo">𝕏</div>
         </a>
@@ -406,18 +423,55 @@
     var fx = document.getElementById('heroFx');
     if (!fx) return;
     var colors = ['#7ee2ff', '#ffaef2', '#c9b8ff', '#ffffff', '#ffe9a8'];
-    for (var i = 0; i < 26; i++) {
+    for (var i = 0; i < 46; i++) {
       var s = document.createElement('span');
       s.className = 'p';
-      var size = 2 + Math.random() * 3.5;
+      var size = 2.6 + Math.random() * 4.2;
       s.style.width = size + 'px'; s.style.height = size + 'px';
       s.style.left = (4 + Math.random() * 92) + '%';
       s.style.top = (6 + Math.random() * 82) + '%';
       s.style.background = colors[i % colors.length];
-      s.style.boxShadow = '0 0 ' + (5 + Math.random() * 7) + 'px ' + colors[i % colors.length];
+      s.style.boxShadow = '0 0 ' + (8 + Math.random() * 9) + 'px ' + colors[i % colors.length];
       s.style.animationDuration = (4 + Math.random() * 6) + 's';
       s.style.animationDelay = (-Math.random() * 8) + 's';
       fx.appendChild(s);
+    }
+  })();
+
+  // Ambient effects in the desktop side sections (glows + drifting particles)
+  (function(){
+    var layer = document.getElementById('sideFx');
+    if (!layer || !window.matchMedia || !window.matchMedia('(min-width: 900px)').matches) return;
+    var vw = window.innerWidth;
+    var sideW = Math.max(60, (vw - 620) / 2);
+    var glows = ['rgba(140,200,255,.5)', 'rgba(190,160,255,.45)', 'rgba(255,170,235,.4)'];
+    for (var o = 0; o < 6; o++) {
+      var orb = document.createElement('span');
+      orb.className = 'orb';
+      var os = 130 + Math.random() * 190;
+      orb.style.width = os + 'px'; orb.style.height = os + 'px';
+      var leftSide = o % 2 === 0;
+      orb.style.left = leftSide ? (Math.random() * (sideW - 40)) + 'px' : 'auto';
+      orb.style.right = leftSide ? 'auto' : (Math.random() * (sideW - 40)) + 'px';
+      orb.style.top = (6 + Math.random() * 78) + '%';
+      orb.style.background = 'radial-gradient(circle, ' + glows[o % glows.length] + ', transparent 70%)';
+      orb.style.animationDuration = (7 + Math.random() * 6) + 's';
+      layer.appendChild(orb);
+    }
+    var colors = ['#7ee2ff', '#ffaef2', '#c9b8ff', '#ffffff', '#ffe9a8'];
+    for (var i = 0; i < 40; i++) {
+      var p = document.createElement('span');
+      p.className = 'sp';
+      var size = 2.4 + Math.random() * 3.8;
+      p.style.width = size + 'px'; p.style.height = size + 'px';
+      var onLeft = Math.random() < 0.5;
+      p.style.left = onLeft ? (Math.random() * sideW) + 'px' : (vw - Math.random() * sideW) + 'px';
+      p.style.top = (Math.random() * 96) + '%';
+      p.style.background = colors[i % colors.length];
+      p.style.boxShadow = '0 0 ' + (6 + Math.random() * 8) + 'px ' + colors[i % colors.length];
+      p.style.animationDuration = (6 + Math.random() * 8) + 's';
+      p.style.animationDelay = (-Math.random() * 10) + 's';
+      layer.appendChild(p);
     }
   })();
 })();
