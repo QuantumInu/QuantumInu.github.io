@@ -192,6 +192,7 @@
   .pfp-stage .neon { position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0; transition:opacity .3s;
     box-shadow:inset 0 0 0 6px rgba(255,255,255,.9), inset 0 0 40px 8px rgba(140,120,255,.9), inset 0 0 90px 10px rgba(80,160,255,.6); }
   .pfp-stage.neon-on .neon { opacity:1; }
+  #pfpNeonColor { width:38px; height:38px; flex:none; border:1.5px solid rgba(10,12,48,.5); border-radius:50%; padding:2px; background:#fff; cursor:pointer; align-self:center; }
   .pfp-stage .parc { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; filter:drop-shadow(0 2px 5px rgba(10,16,64,.55)); }
   .pfp-stage .parc text { font-family:'Montserrat',sans-serif; font-weight:900; font-style:italic; font-size:20px; fill:#fff; letter-spacing:2px; }
   .pfp-stage .parc.off { display:none; }
@@ -375,6 +376,7 @@
       <h4>FRAME</h4>
       <div class="pfp-opts" id="pfpShapeOpts">
         <button type="button" class="popt" data-fx="neon">Neon frame</button>
+        <input type="color" id="pfpNeonColor" value="#8c78ff" aria-label="Neon frame color">
       </div>
       <h4>ZOOM</h4>
       <div class="pfp-zoom-row">
@@ -666,7 +668,8 @@
     var len = 0;
     try { len = arcSvgText.getComputedTextLength(); } catch (e) {}
     if (!len) len = t.length * 13;
-    var half = Math.min(1.25, (len / 2 + 36) / 118);
+    var sgap = window.innerWidth >= 900 ? 26 : 36;
+    var half = Math.min(1.25, (len / 2 + sgap) / 118);
     placeStar(starL, -half);
     placeStar(starR, half);
   }
@@ -674,6 +677,9 @@
   var badgeToggle = document.getElementById('pfpBadgeToggle');
   var BGS = ["nebula","space","grid","aurora","gold","white"];
   var curBg = "nebula", curShape = "circle", neon = false, badgeOn = true;
+  var neonColor = "#8c78ff";
+  function neonRgba(a){ var n = parseInt(neonColor.slice(1), 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
+  function applyNeon(){ var el = stage.querySelector(".neon"); if (el) el.style.boxShadow = "inset 0 0 0 6px rgba(255,255,255,.9), inset 0 0 40px 8px " + neonRgba(.9) + ", inset 0 0 90px 10px " + neonRgba(.6); }
   var zoom = 1;
   var zoomEl = document.getElementById('pfpZoom');
   var zoomVal = document.getElementById('pfpZoomVal');
@@ -712,6 +718,12 @@
   });
   badgeText.addEventListener('input', function(){
     fitArc();
+  });
+  window.addEventListener('resize', fitArc);
+  var neonColorEl = document.getElementById("pfpNeonColor");
+  if (neonColorEl) neonColorEl.addEventListener("input", function(){
+    neonColor = neonColorEl.value; applyNeon();
+    if (!neon) { neon = true; stage.classList.add("neon-on"); var nb = document.querySelector('[data-fx="neon"]'); if (nb) nb.classList.add("on"); }
   });
   badgeToggle.addEventListener('click', function(){
     badgeOn = !badgeOn;
@@ -794,7 +806,7 @@
       ctx.drawImage(img, (S - w) / 2, S - h + S * .06, w, h);
       if (neon) {
         ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 14;
-        ctx.shadowColor = "rgba(140,120,255,.95)"; ctx.shadowBlur = 46;
+        ctx.shadowColor = neonRgba(.95); ctx.shadowBlur = 46;
         if (curShape === "circle") { ctx.beginPath(); ctx.arc(S/2, S/2, S/2 - 10, 0, 7); ctx.stroke(); }
         else { ctx.strokeRect(8, 8, S - 16, S - 16); }
         ctx.shadowBlur = 0;
@@ -820,7 +832,8 @@
           ang += widths[cj] / R;
         }
         ctx.shadowBlur = 0;
-        var sHalf = Math.min(1.25, total / (2 * R) + (fs * 1.25) / R);
+        var sGap = window.innerWidth >= 900 ? fs * 0.9 : fs * 1.25;
+        var sHalf = Math.min(1.25, total / (2 * R) + sGap / R);
         [-1, 1].forEach(function(side){
           ctx.fillStyle = "#a5dcff";
           var sa = -Math.PI / 2 + side * sHalf;
