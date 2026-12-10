@@ -530,6 +530,59 @@ html,body{touch-action:pan-x pan-y}
 @media(min-width:640px) and (max-width:979px){
  #gamePrev .gamecard:nth-child(n+13),#vidPrev .vtile:nth-child(n+13){display:none}
 }
+
+/* ---- LIGHTBOX PREVIEW (Jonathan 2026-12-10 16:55: "Allow preview
+   of images and gifs and videos etc when I click it"). Tap a Gallery
+   image, a Gif, a Video or a comic COVER and it opens full-screen,
+   WHOLE, never cropped, with prev/next through the tiles currently
+   shown in that widget, swipe on phone, download and a close X.
+   Page zoom stays locked exactly as ordered earlier today: the
+   preview simply fits the screen, so no pinch is needed. Game Play,
+   copy links, download icons, the Gallery GIF pills, comic Read
+   buttons, radio and deep links are all untouched. ---- */
+#gallery figure,#gifs figure,#videos .vtile{cursor:pointer}
+.comiccard>a{cursor:zoom-in}
+#qiLB{position:fixed;inset:0;z-index:200;display:none;background:rgba(1,4,18,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#qiLB.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh;height:100dvh;
+ padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+.lb-top{display:flex;align-items:center;gap:9px;min-height:48px}
+.lb-count{font-weight:900;font-size:13px;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+.lb-top .lb-spacer{flex:1}
+.lb-btn{appearance:none;border:1px solid #38bdf866;background:rgba(10,18,51,.92);color:#e0f2fe;font:inherit;font-weight:900;
+ border-radius:999px;min-height:46px;min-width:46px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;
+ text-decoration:none;cursor:pointer;font-size:13px;white-space:nowrap}
+.lb-btn:active,.lb-btn:hover{border-color:var(--cyan);color:#fff}
+.lb-close{font-size:19px;padding:0;width:48px;height:48px}
+.lb-stage{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;border-radius:12px;
+ box-shadow:0 18px 60px #000c;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.lb-stage video{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;border-radius:12px;background:#000;box-shadow:0 18px 60px #000c}
+.lb-stage .lb-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);font-weight:800;font-size:14px;pointer-events:none}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:50px;height:64px;border-radius:16px;
+ border:1px solid #38bdf866;background:rgba(2,10,24,.72);color:#e0f2fe;font-size:26px;font-weight:900;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;padding:0}
+.lb-nav:active,.lb-nav:hover{border-color:var(--cyan);color:#fff;background:rgba(10,18,51,.92)}
+.lb-prev{left:2px}.lb-next{right:2px}
+.lb-foot{display:flex;align-items:center;gap:10px;min-height:52px;padding-top:8px}
+.lb-cap{flex:1;min-width:0;font-weight:900;font-size:16px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+.lb-foot .lb-read{background:var(--grad);background-origin:border-box;background-clip:border-box;background-repeat:no-repeat;border-color:transparent;color:#fff}
+body.lb-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+/* [hidden] MUST win inside the popup (Jonathan's phone, 2026-12-10
+   17:00: picture shoved left, black box beside it, comic Read button
+   showing on a meme). The browser's built-in [hidden]{display:none}
+   loses to this page's own display:block on the stage img/video and
+   display:inline-flex on .lb-btn, so the inactive video stayed in
+   the flex row as a black box, squeezing the picture to the left,
+   and the hidden Read button showed anyway. Only the active media
+   and its own controls may ever be in layout; the one thing left in
+   the stage is then centered both ways by the flex stage above. */
+#qiLB [hidden]{display:none !important}
+.lb-stage img,.lb-stage video{flex:none;margin:auto}
+@media(max-width:639px){
+ .lb-nav{width:46px;height:60px;background:rgba(2,10,24,.58)}
+ .lb-cap{font-size:15px}
+ .lb-btn{padding:0 13px}
+}
 </style>
 </head>
 <body>
@@ -702,6 +755,26 @@ html,body{touch-action:pan-x pan-y}
   </footer>
 </div>
 <div id="toast">Copied ✓</div>
+<div id="qiLB" role="dialog" aria-modal="true" aria-label="Preview" hidden>
+  <div class="lb-top">
+    <span class="lb-count" id="lbCount"></span>
+    <span class="lb-spacer"></span>
+    <a class="lb-btn" id="lbDownload" href="#" target="_blank" rel="noopener" download>⬇ Download</a>
+    <button class="lb-btn lb-close" id="lbClose" type="button" aria-label="Close preview">✕</button>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <span class="lb-loading" id="lbLoading">Loading… 🐾</span>
+    <img id="lbImg" alt="" hidden>
+    <video id="lbVideo" controls playsinline preload="auto" hidden></video>
+    <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="Previous">‹</button>
+    <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="Next">›</button>
+  </div>
+  <div class="lb-foot">
+    <div class="lb-cap" id="lbCap"></div>
+    <a class="lb-btn lb-read" id="lbRead" href="#" target="_blank" rel="noopener" hidden>📖 Read</a>
+  </div>
+</div>
+
 
 <script>
 const SITE='https://quantuminuofficial.com/', CA='8TiMkgvsrat9tM2esko8zVTt99LZLpefUM4SnZaziXaQ';
@@ -1064,5 +1137,221 @@ let meteors=[];
   for(const m of meteors){const gr=sx.createLinearGradient(m.x,m.y,m.x+90,m.y-45);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(56,189,248,0)');sx.globalAlpha=m.life<.45?m.life/.45:1;sx.strokeStyle=gr;sx.lineWidth=2.4;sx.beginPath();sx.moveTo(m.x,m.y);sx.lineTo(m.x+90,m.y-45);sx.stroke();sx.globalAlpha=1;m.x-=m.v;m.y+=m.v/2;m.life-=.016}for(const s of starsArr){sx.globalAlpha=.35+.35*Math.sin(t/900+s.p);sx.fillStyle='#cfefff';sx.beginPath();sx.arc(s.x,s.y,s.r,0,6.29);sx.fill()}sx.globalAlpha=1;requestAnimationFrame(anim)})(0);
 </script>
 <script>/* No zoom (Jonathan 2026-12-10) */["gesturestart","gesturechange"].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(ev){if(ev.touches&&ev.touches.length>1)ev.preventDefault()},{passive:false});</script>
+<script>
+/* ---- LIGHTBOX PREVIEW (Jonathan 2026-12-10 16:55) ----
+   One delegated capture-phase handler, so it covers the tiles baked
+   into the closed previews AND everything JS renders later (expanded
+   gallery / gifs / video pool, search results, load-more) with no
+   per-tile wiring. Capture phase matters: the video tiles' own
+   handlers would swap in a tiny inline player, and a comic cover is
+   a link to the reader -- the preview takes those two clicks, and
+   only those. Anything that is a download icon, a copy-link button,
+   a Gallery GIF pill or a comic Read button is left completely alone,
+   and games and radio are never intercepted at all.
+   Prev/next walks the tiles CURRENTLY SHOWN in the widget that was
+   tapped (the phone/tablet row trims hide the rest, so hidden tiles
+   are skipped), and wraps around at both ends. Nothing full-size is
+   fetched until a preview is actually opened. */
+(function(){
+  var LB=document.getElementById('qiLB'), img=document.getElementById('lbImg'),
+      vid=document.getElementById('lbVideo'), cap=document.getElementById('lbCap'),
+      count=document.getElementById('lbCount'), dl=document.getElementById('lbDownload'),
+      read=document.getElementById('lbRead'), loading=document.getElementById('lbLoading'),
+      stage=document.getElementById('lbStage');
+  var items=[], at=0, backTo=null, savedY=0;
+
+  function shown(el){ return !!el && getComputedStyle(el).display!=='none'; }
+  function text(el,sel){ var n=el.querySelector(sel); return n?n.textContent.trim():''; }
+
+  /* One tile -> one preview item. */
+  function itemFor(el,kind){
+    var pic=el.querySelector('img'), a;
+    if(kind==='video'){
+      a=el.querySelector('a[download]'); if(!a) return null;
+      return {type:'video', src:a.href, poster:pic?pic.src:'', cap:text(el,'h3'),
+              dl:a.href, dlName:a.getAttribute('download')||''};
+    }
+    if(kind==='comic'){
+      if(!pic) return null;
+      a=el.querySelector('a[download]');
+      var r=el.querySelector('.tplay');
+      /* The card is 628 wide; cover.jpg beside it is the full cover
+         (1179-1280 wide). Preview that, fall back to the card. */
+      return {type:'image', src:pic.src.replace(/\/card\.jpg(?=[?#]|$)/,'/cover.jpg'),
+              fallback:pic.src, alt:pic.alt||'', cap:text(el,'h3'),
+              dl:a?a.href:pic.src, dlName:a?(a.getAttribute('download')||''):'',
+              read:r?r.href:'', readLabel:r?r.textContent.trim():''};
+    }
+    if(!pic) return null;
+    a=el.querySelector('a.media-download');
+    /* Gifs: the closed tiles show a STILL and the animated file is the
+       download link, so the preview opens the gif itself and it moves.
+       Gallery: preview exactly what the tile is showing, so a tile
+       switched to its GIF previews animated too. */
+    var src=(kind==='gif'&&a)?a.href:pic.src;
+    return {type:'image', src:src, alt:pic.alt||'', cap:text(el,'figcaption'), dl:src, dlName:''};
+  }
+
+  function stopVideo(){
+    try{ vid.pause(); }catch(e){}
+    vid.removeAttribute('src'); vid.removeAttribute('poster');
+    try{ vid.load(); }catch(e){}
+  }
+  function paint(){
+    var it=items[at]; if(!it) return;
+    cap.textContent=it.cap||'';
+    count.textContent=items.length>1 ? (at+1)+' / '+items.length : '';
+    document.getElementById('lbPrev').style.display=items.length>1?'':'none';
+    document.getElementById('lbNext').style.display=items.length>1?'':'none';
+    dl.href=it.dl||it.src;
+    if(it.dlName) dl.setAttribute('download',it.dlName); else dl.setAttribute('download','');
+    dl.textContent=it.read ? '⬇ PDF' : '⬇ Download';
+    if(it.read){ read.href=it.read; read.textContent=it.readLabel||'📖 Read'; read.hidden=false; }
+    else read.hidden=true;
+    loading.style.display='';
+    img.style.width=img.style.height=vid.style.width=vid.style.height='';
+    stopVideo();
+    if(it.type==='video'){
+      img.hidden=true; img.removeAttribute('src');
+      vid.hidden=false;
+      if(it.poster) vid.poster=it.poster;
+      vid.src=it.src;
+      /* The tap that opened this is the user asking to watch it.
+         Radio steps aside so two soundtracks never fight. */
+      var radio=document.getElementById('audio');
+      if(radio && !radio.paused) radio.pause();
+      var p=vid.play(); if(p&&p.catch) p.catch(function(){});
+    }else{
+      vid.hidden=true;
+      img.hidden=false; img.alt=it.alt||it.cap||'';
+      img.dataset.fallback=it.fallback||'';
+      img.src=it.src;
+      if(img.complete && img.naturalWidth){ loading.style.display='none'; fit(img,img.naturalWidth,img.naturalHeight); }
+    }
+  }
+  /* Size the preview to the screen itself, whole and undistorted.
+     The gifs are 320px and the memes 640, so leaving them at natural
+     size would leave a small picture floating on a big phone. */
+  function fit(el,w,h){
+    if(!w||!h) return;
+    var k=Math.min(stage.clientWidth/w, stage.clientHeight/h);
+    el.style.width=Math.max(1,Math.floor(w*k))+'px';
+    el.style.height=Math.max(1,Math.floor(h*k))+'px';
+  }
+  function refit(){
+    if(LB.hidden) return;
+    if(!img.hidden) fit(img,img.naturalWidth,img.naturalHeight);
+    if(!vid.hidden) fit(vid,vid.videoWidth,vid.videoHeight);
+  }
+  window.addEventListener('resize',refit);
+  window.addEventListener('orientationchange',function(){ setTimeout(refit,120); });
+  img.addEventListener('load',function(){ loading.style.display='none'; fit(img,img.naturalWidth,img.naturalHeight); });
+  vid.addEventListener('loadedmetadata',function(){ fit(vid,vid.videoWidth,vid.videoHeight); });
+  img.addEventListener('error',function(){
+    var f=img.dataset.fallback;
+    if(f && img.src!==f){ img.dataset.fallback=''; img.src=f; }
+    else loading.textContent='That one would not load. 🐾';
+  });
+  vid.addEventListener('canplay',function(){ loading.style.display='none'; });
+  vid.addEventListener('error',function(){ if(!vid.hidden && vid.getAttribute('src')) loading.textContent='That one would not load. 🐾'; },true);
+
+  function open(list,i,from){
+    items=list; at=i; backTo=from||null;
+    loading.textContent='Loading… 🐾';
+    savedY=window.scrollY||document.documentElement.scrollTop||0;
+    document.body.style.top=(-savedY)+'px';
+    document.body.classList.add('lb-lock');
+    LB.hidden=false; LB.classList.add('on');
+    paint();
+    document.getElementById('lbClose').focus({preventScroll:true});
+  }
+  function close(){
+    if(LB.hidden) return;
+    stopVideo(); img.removeAttribute('src');
+    LB.classList.remove('on'); LB.hidden=true;
+    document.body.classList.remove('lb-lock');
+    document.body.style.top='';
+    var de=document.documentElement, old=de.style.scrollBehavior;
+    de.style.scrollBehavior='auto'; window.scrollTo(0,savedY); de.style.scrollBehavior=old;
+    items=[];
+    if(backTo && backTo.focus) try{ backTo.focus({preventScroll:true}); }catch(e){}
+    backTo=null;
+  }
+  function step(d){
+    if(items.length<2) return;
+    at=(at+d+items.length)%items.length;
+    loading.textContent='Loading… 🐾';
+    paint();
+  }
+  document.getElementById('lbClose').onclick=close;
+  document.getElementById('lbPrev').onclick=function(){ step(-1); };
+  document.getElementById('lbNext').onclick=function(){ step(1); };
+  /* Tap the dark around it to close; taps on the picture, the player
+     or any button never do. */
+  LB.addEventListener('click',function(e){
+    if(e.target===LB || e.target===stage || e.target.classList.contains('lb-top') ||
+       e.target.classList.contains('lb-foot') || e.target.classList.contains('lb-spacer')) close();
+  });
+  document.addEventListener('keydown',function(e){
+    if(LB.hidden) return;
+    if(e.key==='Escape'){ e.preventDefault(); close(); }
+    /* Arrows belong to the video player while it has focus (seeking). */
+    else if(document.activeElement===vid) return;
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); step(-1); }
+    else if(e.key==='ArrowRight'){ e.preventDefault(); step(1); }
+  });
+  /* Swipe through pictures and gifs. A video keeps its own touches,
+     so scrubbing the timeline can never flip to the next clip --
+     videos use the arrows. */
+  var tx=0, ty=0, swiping=false;
+  stage.addEventListener('touchstart',function(e){
+    swiping = !img.hidden && e.touches.length===1 && !e.target.closest('button');
+    if(swiping){ tx=e.touches[0].clientX; ty=e.touches[0].clientY; }
+  },{passive:true});
+  stage.addEventListener('touchend',function(e){
+    if(!swiping) return; swiping=false;
+    var t=e.changedTouches[0], dx=t.clientX-tx, dy=t.clientY-ty;
+    if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.4) step(dx<0?1:-1);
+  },{passive:true});
+
+  function launch(el,kind,sel,from){
+    var box=el.parentElement;
+    var tiles=[].slice.call(box.querySelectorAll(sel)).filter(shown);
+    var list=[], i=0;
+    tiles.forEach(function(t){
+      var it=itemFor(t,kind); if(!it) return;
+      if(t===el) i=list.length;
+      list.push(it);
+    });
+    if(list.length) open(list,i,from);
+  }
+
+  document.addEventListener('click',function(e){
+    if(!LB.hidden) return;
+    var t=e.target;
+    if(!t.closest) return;
+    /* Comic cover only -- Read, the PDF icon and the copy link in the
+       row under it all keep doing exactly what they did. */
+    var cover=t.closest('.comiccard>a');
+    if(cover){
+      e.preventDefault(); e.stopPropagation();
+      launch(cover.parentElement,'comic','.comiccard',cover); return;
+    }
+    /* Downloads, copy links and the Gallery GIF pills are not previews. */
+    if(t.closest('a')) return;
+    var tile=t.closest('#videos .vtile');
+    if(tile){
+      if(t.closest('video')) return;
+      e.preventDefault(); e.stopPropagation();
+      launch(tile,'video','.vtile',tile.querySelector('.vid-play')); return;
+    }
+    if(t.closest('button')) return;
+    var fig=t.closest('#gifs figure');
+    if(fig){ e.preventDefault(); launch(fig,'gif','figure',null); return; }
+    fig=t.closest('#gallery figure');
+    if(fig){ e.preventDefault(); launch(fig,'gallery','figure',null); }
+  },true);
+})();
+</script>
 </body>
 </html>
