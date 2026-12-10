@@ -343,20 +343,7 @@
   .card3-btns a:hover, .card3-btns a:active { box-shadow:0 0 0 1.5px rgba(124,140,255,.28), 0 0 16px rgba(139,124,255,.32), 0 10px 24px rgba(90,90,210,.16); filter:brightness(1.05); }
 
 /* scroll-down arrow + fade-in reveal for the rest of the page */
-  .scroll-arrow { position:relative; z-index:5; margin:22px auto 6px; width:56px; height:56px; flex:none;
-    border-radius:50%; border:1.5px solid rgba(120,110,220,.5); background:rgba(255,255,255,.94); cursor:pointer;
-    display:flex; align-items:center; justify-content:center; padding:0;
-    box-shadow:0 10px 26px rgba(96,90,200,.25), 0 0 0 0 rgba(139,124,255,.32);
-    animation:arrowPulse 2.4s ease-in-out infinite; transition:opacity .45s ease; }
-  .scroll-arrow svg { width:24px; height:24px; stroke:#5a3df0; animation:arrowBob 2.4s ease-in-out infinite; }
-  .scroll-arrow.gone { opacity:0; pointer-events:none; }
-  @keyframes arrowPulse { 0%,100% { box-shadow:0 10px 26px rgba(96,90,200,.25), 0 0 0 0 rgba(139,124,255,.32); } 50% { box-shadow:0 10px 26px rgba(96,90,200,.25), 0 0 0 13px rgba(139,124,255,0); } }
-  @keyframes arrowBob { 0%,100% { transform:translateY(-1px); } 50% { transform:translateY(2.5px); } }
-  .rv { transition:opacity .8s ease, transform .8s ease; }
-  html.reveal-on .rv { opacity:0; transform:translateY(26px); }
-  html.reveal-on .rv.in { opacity:1; transform:none; }
-  @media (max-width:640px), (orientation:portrait) { html.reveal-on .rv.mshow { opacity:1; transform:none; } }
-  @media (prefers-reduced-motion: reduce) { .scroll-arrow, .scroll-arrow svg, .ca-text { animation:none; } .rv { transition:none; } .big-btn:hover::before, .link-btn:hover::before, .card3-primary:hover::before, .popt:hover::before, .ca-copy:hover::before, .pfp-actions button:hover::before { animation:none; } }
+  @media (prefers-reduced-motion: reduce) { .ca-text { animation:none; } .big-btn:hover::before, .link-btn:hover::before, .card3-primary:hover::before, .popt:hover::before, .ca-copy:hover::before, .pfp-actions button:hover::before { animation:none; } }
 
 /* DESKTOP WIDE LAYOUT */
 @media (min-width:900px) {
@@ -369,7 +356,6 @@
   .link-row { width:min(1020px,100%); justify-self:center; }
   .pqc .ca-row .ca-text { font-size:13.5px; letter-spacing:.2px; }
   .car-wrap { width:min(1020px, calc(100% - 72px)); justify-self:center; display:flex; gap:18px; align-items:stretch; }
-  .scroll-arrow { grid-column:1 / -1; justify-self:center; }
   .car-wrap .panel { flex:1 1 0; min-width:0; }
   .car-wrap .panel { padding:18px 20px 2px; }
   .car-wrap .mc-val { font-size:clamp(28px, 3.4vw, 44px); }
@@ -401,7 +387,7 @@
 .panel, .pqc, .card3, .pfp { border:1px solid #0a1445; }
 .card3 img { border:1px solid #0a1445; }
 @media (max-width:700px) { .qx { width:calc(100% - 32px); } }
-.big-btn, .link-btn, .card3-primary, .popt, .ca-copy, .pfp-actions button, .scroll-arrow { border:1px solid #0a1445; }
+.big-btn, .link-btn, .card3-primary, .popt, .ca-copy, .pfp-actions button { border:1px solid #0a1445; }
 .cards2 .card3 { border:1px solid #0a1445; }
 .cards3 .card3 { border:1px solid #0a1445; }
 html, body { overflow-x:hidden; overflow-x:clip; }
@@ -409,8 +395,6 @@ html, body { overflow-x:hidden; overflow-x:clip; }
 
 .disclaimer{max-width:640px;margin:10px auto 26px;padding:0 18px;text-align:center;font-size:11px;line-height:1.55;color:#5a6a8a;}
 /* scroll arrow: mobile only */
-.scroll-arrow { display:none; }
-@media (max-width:640px), (orientation:portrait) { .scroll-arrow { display:flex; } }
 /* big buttons: a bit more air above them on desktop */
 @media (min-width:641px) and (orientation:landscape) { .big-btns { margin-top:54px; } }
 </style>
@@ -423,40 +407,9 @@ html, body { overflow-x:hidden; overflow-x:clip; }
   }
 })();
 </script>
-<script>document.documentElement.classList.add('reveal-on');</script>
 <link rel="icon" href="assets/qi-favicon.png">
 </head>
 <body>
-<script>
-(function(){
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || !('IntersectionObserver' in window)) { document.documentElement.classList.remove('reveal-on'); return; }
-  var started = window.scrollY > 8;
-  var held = [];
-  var io = new IntersectionObserver(function(es){
-    es.forEach(function(e){
-      if (!e.isIntersecting) return;
-      if (started) { e.target.classList.add('in'); io.unobserve(e.target); }
-      else if (held.indexOf(e.target) === -1) held.push(e.target);
-    });
-  }, { threshold: 0.05, rootMargin: '0px 0px -5% 0px' });
-  function watch(root){
-    if (root.nodeType === 1 && root.classList && root.classList.contains('rv')) io.observe(root);
-    if (root.querySelectorAll) Array.prototype.slice.call(root.querySelectorAll('.rv')).forEach(function(el){ io.observe(el); });
-  }
-  var mo = new MutationObserver(function(ms){
-    ms.forEach(function(m){ Array.prototype.slice.call(m.addedNodes).forEach(watch); });
-  });
-  mo.observe(document.body, { childList:true, subtree:true });
-  window.addEventListener('DOMContentLoaded', function(){ mo.disconnect(); watch(document.body); });
-  window.addEventListener('scroll', function(){
-    if (started || window.scrollY <= 8) return;
-    started = true;
-    held.forEach(function(el){ el.classList.add('in'); io.unobserve(el); });
-    held = [];
-  }, { passive:true });
-})();
-</script>
   <div class="sidefx" id="sideFx" aria-hidden="true"></div>
 <div class="bgshow" aria-hidden="true"><img class="bgw" src="assets/scene-wide.webp" alt=""><img class="bgt" src="assets/scene-tall.webp" alt=""></div>
 <div class="hud" aria-hidden="true">
@@ -489,10 +442,6 @@ html, body { overflow-x:hidden; overflow-x:clip; }
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>
       DEXSCREENER</a>
   </div>
-
-  <button class="scroll-arrow" id="scrollArrow" type="button" aria-label="Scroll down">
-    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.5 12 16.5 19 9.5"/></svg>
-  </button>
 
   <div class="car-wrap rv">
     <div class="panel" id="statPanel">
@@ -1122,18 +1071,6 @@ fetch('assets/counts.json', {cache:'no-store'}).then(function(r){return r.json()
   if (c && c.songs) { var s = document.getElementById('cntSongs'); if (s) s.textContent = c.songs; }
   if (c && c.games) { var g = document.getElementById('cntGames'); if (g) g.textContent = c.games; }
 }).catch(function(){});
-</script>
-<script>
-/* scroll arrow: tap scrolls down to the stats, fades out once you scroll */
-(function(){
-  var a = document.getElementById('scrollArrow'); if (!a) return;
-  a.addEventListener('click', function(){
-    var t = document.querySelector('.car-wrap');
-    if (t) t.scrollIntoView({behavior:'smooth', block:'start'});
-  });
-  function chk(){ if (window.scrollY > 40) a.classList.add('gone'); else a.classList.remove('gone'); }
-  window.addEventListener('scroll', chk, {passive:true}); chk();
-})();
 </script>
 </body>
 </html>
