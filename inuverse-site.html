@@ -492,6 +492,29 @@ label{margin:8px 0 4px;font-size:10px}
 /* deep links (#song-… #game-… #comic-… and section hashes) */
 section.w,.gamecard,.comiccard{scroll-margin-top:14px}
 .dl-hi{outline:2px solid var(--gold);outline-offset:2px;box-shadow:0 0 26px #ffd76a88!important}
+
+/* Gradient buttons: no edge strips. A gradient is sized to the
+   PADDING box by default but clipped to the BORDER box and set to
+   repeat — so on any button keeping a 1px (transparent) border,
+   the gradient tiles into that border: its cyan end slivers down
+   the left edge and its blue start down the right (Jonathan's
+   2026-12-10 phone zoom, pixel-checked). Sizing the gradient to
+   the border box and stopping the repeat makes it clean edge to
+   edge. Applied to every gradient button/element, bordered or
+   not, so none of them can stripe. Border stays transparent on
+   hover/tap too (the generic hover rule would otherwise ring the
+   active tab / shuffle button in cyan). */
+#playBtn,.pill.grad,.w.open .openbtn,.cbtn.on,.tab.on,.go,.enter-bar i,.tplay,.btn.primary,.track-play,.vid-play,.lbrow:nth-child(1) .r,.vhero i,.vcard .vp i,.step .n{background-origin:border-box;background-clip:border-box;background-repeat:no-repeat}
+#playBtn,.pill.grad,.w.open .openbtn,.cbtn.on,.tab.on,.go{border-color:transparent}
+/* Seek bar, themed (accent-color alone left a plain white strip
+   on iOS). Dark track, cyan fill up to --p (set from JS as the
+   song plays / is scrubbed), cyan thumb. */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,#38bdf8 var(--p),#1b2a57 var(--p));box-shadow:inset 0 0 0 1px #38bdf833}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#38e1ff;border:2px solid #0a1233;box-shadow:0 0 10px #38bdf888}
+input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:#1b2a57;box-shadow:inset 0 0 0 1px #38bdf833}
+input[type=range]::-moz-range-progress{height:6px;border-radius:999px;background:#38bdf8}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#38e1ff;border:2px solid #0a1233;box-shadow:0 0 10px #38bdf888}
 </style>
 </head>
 <body>
@@ -703,13 +726,14 @@ document.querySelectorAll('[data-open]').forEach(b=>b.dataset.label=b.textConten
 
 /* ---- RADIO ---- */
 const audio=$('audio'); let artist='Phat Boi J', queue=[], cur=0, shuf=false, seeking=false;
+const paintSeek=()=>$('seek').style.setProperty('--p',($('seek').value/10)+'%');
 $('songBadge').textContent=SONGS.length+' TRACKS';
 const cover=s=>'assets/music/'+s[0]+'.jpg';
 function setQueue(){queue=SONGS.filter(s=>s[2]===artist)}
 function show(i,play){
   cur=(i+queue.length)%queue.length; const s=queue[cur];
   $('npArt').src=cover(s); $('npTitle').textContent=s[1]; $('npArt2').textContent=s[2]+' · '+s[3];
-  $('durT').textContent=s[4]; $('curT').textContent='0:00'; $('seek').value=0;
+  $('durT').textContent=s[4]; $('curT').textContent='0:00'; $('seek').value=0; paintSeek();
   if(audio.dataset.slug!==s[0]){audio.src=s[5];audio.dataset.slug=s[0]}
   document.querySelectorAll('.srow').forEach(r=>r.classList.toggle('cur',r.dataset.slug===s[0]));
   if(play)audio.play().catch(()=>{});
@@ -743,9 +767,9 @@ audio.onplay=()=>$('playBtn').textContent='⏸';
 audio.onpause=()=>$('playBtn').textContent='▶';
 audio.onended=()=>$('nextBtn').click();
 const fmtT=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)};
-audio.ontimeupdate=()=>{$('curT').textContent=fmtT(audio.currentTime);if(!seeking&&audio.duration)$('seek').value=audio.currentTime/audio.duration*1000};
+audio.ontimeupdate=()=>{$('curT').textContent=fmtT(audio.currentTime);if(!seeking&&audio.duration){$('seek').value=audio.currentTime/audio.duration*1000;paintSeek()}};
 audio.onloadedmetadata=()=>$('durT').textContent=fmtT(audio.duration);
-$('seek').oninput=e=>{seeking=true;if(audio.duration){audio.currentTime=e.target.value/1000*audio.duration;$('curT').textContent=fmtT(audio.currentTime)}};
+$('seek').oninput=e=>{seeking=true;paintSeek();if(audio.duration){audio.currentTime=e.target.value/1000*audio.duration;$('curT').textContent=fmtT(audio.currentTime)}};
 $('seek').onchange=()=>seeking=false;
 function paintTabs(){
   $('artistTabs').innerHTML='';
