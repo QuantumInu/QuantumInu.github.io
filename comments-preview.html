@@ -461,6 +461,37 @@ html, body { overflow-x:hidden; overflow-x:clip; }
   .qi-comment-actions { align-items:flex-end; }
   .qi-comment-post { padding:12px 17px; }
 }
+
+/* comment profile photos */
+.qi-identity-row { display:flex; align-items:center; gap:16px; }
+.qi-profile-picker { position:relative; flex:none; width:76px; height:76px; padding:0; border:1.5px solid #0a1445; border-radius:50%; cursor:pointer;
+  overflow:visible; color:#fff; background:linear-gradient(135deg,#2f7bff,#7c3aed 58%,#b04dff);
+  box-shadow:0 9px 20px rgba(90,80,220,.26), inset 0 1px 0 rgba(255,255,255,.35); transition:transform .12s ease, filter .2s ease; }
+.qi-profile-picker:hover { filter:brightness(1.06); }
+.qi-profile-picker:active { transform:scale(.96); }
+.qi-profile-picker img { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; display:none; }
+.qi-profile-picker.has-photo img { display:block; }
+.qi-profile-initial { font-family:'Montserrat',sans-serif; font-size:27px; font-weight:900; font-style:italic; }
+.qi-profile-picker.has-photo .qi-profile-initial { display:none; }
+.qi-profile-plus { position:absolute; right:-2px; bottom:-2px; width:25px; height:25px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:#fff; color:#0a1445; border:1.5px solid #0a1445; font-family:'Inter',sans-serif; font-size:18px; font-weight:800; line-height:1; box-shadow:0 4px 10px rgba(10,20,69,.18); }
+.qi-identity-fields { flex:1; min-width:0; }
+.qi-photo-actions { margin-top:9px; display:flex; align-items:center; flex-wrap:wrap; gap:7px 12px; }
+.qi-photo-btn { border:0; padding:0; background:transparent; color:#5a3df0; cursor:pointer; font-family:'Inter',sans-serif; font-size:12px; font-weight:800; }
+.qi-photo-btn:hover { text-decoration:underline; }
+.qi-photo-btn.remove { color:#7a84aa; display:none; }
+.qi-photo-btn.remove.show { display:inline; }
+.qi-photo-btn:disabled { opacity:.5; cursor:wait; text-decoration:none; }
+.qi-photo-help { margin-top:5px; font-size:11.5px; line-height:1.4; color:#66719c; }
+.qi-photo-help.error { color:#c62828; font-weight:700; }
+.qi-photo-help.success { color:#14804a; font-weight:700; }
+.qi-comment-avatar { overflow:hidden; position:relative; }
+.qi-comment-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+@media (max-width:520px) {
+  .qi-identity-row { gap:12px; align-items:flex-start; }
+  .qi-profile-picker { width:66px; height:66px; margin-top:19px; }
+  .qi-profile-initial { font-size:23px; }
+}
 </style>
 <script>
 /* Old main-site links (/#song-..., /#comics, ...) now live on the inuverse-site page. */
@@ -650,18 +681,33 @@ html, body { overflow-x:hidden; overflow-x:clip; }
       <h2 id="qiCommentsTitle">Community Comments</h2>
       <div class="qi-comments-count" id="qiCommentsCount"></div>
     </div>
-    <p class="qi-comments-intro">Pick a username and join the conversation. Your username stays saved on this device.</p>
+    <p class="qi-comments-intro">Pick a username, add a profile photo if you want, and join the conversation. Both stay saved on this device.</p>
 
     <form class="qi-comment-form" id="qiCommentForm" novalidate>
-      <label class="qi-comment-label" for="qiCommentUsername">USERNAME</label>
-      <div class="qi-username-row">
-        <div class="qi-username-wrap">
-          <span aria-hidden="true">@</span>
-          <input id="qiCommentUsername" name="username" type="text" maxlength="24" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="qiUsernameHelp">
+      <div class="qi-identity-row">
+        <button class="qi-profile-picker" id="qiProfilePicker" type="button" aria-label="Choose a profile photo">
+          <img id="qiProfileImage" alt="">
+          <span class="qi-profile-initial" id="qiProfileInitial">Q</span>
+          <span class="qi-profile-plus" aria-hidden="true">+</span>
+        </button>
+        <div class="qi-identity-fields">
+          <label class="qi-comment-label" for="qiCommentUsername">USERNAME</label>
+          <div class="qi-username-row">
+            <div class="qi-username-wrap">
+              <span aria-hidden="true">@</span>
+              <input id="qiCommentUsername" name="username" type="text" maxlength="24" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="qiUsernameHelp">
+            </div>
+            <div class="qi-username-saved" id="qiUsernameSaved"><i></i>SAVED</div>
+          </div>
+          <div id="qiUsernameHelp" class="qi-comment-meta" style="margin-top:7px">2–24 characters. You can change it anytime.</div>
+          <div class="qi-photo-actions">
+            <button class="qi-photo-btn" id="qiPhotoChoose" type="button">Add profile photo</button>
+            <button class="qi-photo-btn remove" id="qiPhotoRemove" type="button">Remove photo</button>
+          </div>
+          <div class="qi-photo-help" id="qiPhotoHelp">Optional. It will be square-cropped, saved on this device, and shown to everyone.</div>
+          <input id="qiPhotoInput" type="file" accept="image/*" hidden>
         </div>
-        <div class="qi-username-saved" id="qiUsernameSaved"><i></i>SAVED</div>
       </div>
-      <div id="qiUsernameHelp" class="qi-comment-meta" style="margin-top:7px">2–24 characters. You can change it anytime.</div>
 
       <div class="qi-comment-text-wrap">
         <label class="qi-comment-label" for="qiCommentText">COMMENT</label>
@@ -1179,7 +1225,11 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
 /* PREVIEW ONLY: shared comments live in a separate preview node, not the future main-site feed. */
 (function(){
   var ENDPOINT = 'https://quantum-inu-games-default-rtdb.firebaseio.com/hub/tables/sitecomments-preview.json';
+  var PROFILE_BASE = 'https://quantum-inu-games-default-rtdb.firebaseio.com/hub/tables/sitecomment-profiles-preview/';
   var USERNAME_KEY = 'qi_comment_username';
+  var DEVICE_KEY = 'qi_comment_device_id';
+  var AVATAR_KEY = 'qi_comment_avatar';
+  var AVATAR_VERSION_KEY = 'qi_comment_avatar_version';
   var LAST_POST_KEY = 'qi_comment_last_post';
   var form = document.getElementById('qiCommentForm');
   var usernameInput = document.getElementById('qiCommentUsername');
@@ -1190,6 +1240,13 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
   var chars = document.getElementById('qiCommentChars');
   var status = document.getElementById('qiCommentStatus');
   var saved = document.getElementById('qiUsernameSaved');
+  var profilePicker = document.getElementById('qiProfilePicker');
+  var profileImage = document.getElementById('qiProfileImage');
+  var profileInitial = document.getElementById('qiProfileInitial');
+  var photoInput = document.getElementById('qiPhotoInput');
+  var photoChoose = document.getElementById('qiPhotoChoose');
+  var photoRemove = document.getElementById('qiPhotoRemove');
+  var photoHelp = document.getElementById('qiPhotoHelp');
   if (!form || !usernameInput || !textInput || !list) return;
 
   function storageGet(key){
@@ -1197,6 +1254,104 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
   }
   function storageSet(key, value){
     try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+  }
+  function storageRemove(key){
+    try { window.localStorage.removeItem(key); } catch (e) {}
+  }
+  function makeDeviceId(){
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var bytes = new Uint8Array(18);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.prototype.map.call(bytes, function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  var deviceId = storageGet(DEVICE_KEY);
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(deviceId || '')) {
+    deviceId = makeDeviceId();
+    storageSet(DEVICE_KEY, deviceId);
+  }
+  function validAvatar(value){
+    return typeof value === 'string' && value.length <= 250000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(value);
+  }
+  var avatarData = storageGet(AVATAR_KEY);
+  if (!validAvatar(avatarData)) avatarData = '';
+  var avatarVersion = avatarData ? (Number(storageGet(AVATAR_VERSION_KEY)) || 1) : 0;
+  var avatarBusy = false;
+  function setPhotoHelp(message, kind){
+    photoHelp.textContent = message;
+    photoHelp.className = 'qi-photo-help' + (kind ? ' ' + kind : '');
+  }
+  function paintOwnProfile(){
+    var name = cleanUsername(usernameInput.value);
+    profileInitial.textContent = (name.charAt(0) || 'Q').toUpperCase();
+    if (avatarData) {
+      profileImage.src = avatarData;
+      profilePicker.classList.add('has-photo');
+      profilePicker.setAttribute('aria-label', 'Change your profile photo');
+      photoChoose.textContent = 'Change profile photo';
+      photoRemove.classList.add('show');
+    } else {
+      profileImage.removeAttribute('src');
+      profilePicker.classList.remove('has-photo');
+      profilePicker.setAttribute('aria-label', 'Choose a profile photo');
+      photoChoose.textContent = 'Add profile photo';
+      photoRemove.classList.remove('show');
+    }
+  }
+  function setAvatarBusy(busy){
+    avatarBusy = busy;
+    profilePicker.disabled = busy;
+    photoChoose.disabled = busy;
+    photoRemove.disabled = busy;
+    postButton.disabled = busy;
+  }
+  function loadImageFile(file){
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, {imageOrientation:'from-image'}).catch(function(){
+        return createImageBitmap(file);
+      });
+    }
+    return new Promise(function(resolve, reject){
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function(){ URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('That image could not be opened.')); };
+      img.src = url;
+    });
+  }
+  function optimizedAvatar(source){
+    var sourceWidth = source.width || source.naturalWidth;
+    var sourceHeight = source.height || source.naturalHeight;
+    if (!sourceWidth || !sourceHeight) throw new Error('That image could not be opened.');
+    var side = Math.min(sourceWidth, sourceHeight);
+    var sx = Math.floor((sourceWidth - side) / 2);
+    var sy = Math.floor((sourceHeight - side) / 2);
+
+    function encode(size, quality){
+      var canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, sx, sy, side, side, 0, 0, size, size);
+      var webp = canvas.toDataURL('image/webp', quality);
+      return webp.indexOf('data:image/webp') === 0 ? webp : canvas.toDataURL('image/jpeg', quality);
+    }
+
+    var size = 256, quality = .84, result = encode(size, quality);
+    while (result.length > 165000 && quality > .56) {
+      quality -= .07;
+      result = encode(size, quality);
+    }
+    if (result.length > 165000) result = encode(192, .72);
+    if (!validAvatar(result)) throw new Error('That photo could not be optimized.');
+    return result;
+  }
+  function profileUrl(id){
+    return PROFILE_BASE + encodeURIComponent(id) + '.json';
   }
   function cleanUsername(value){
     return String(value || '').trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 24);
@@ -1223,10 +1378,76 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
   }
   usernameInput.addEventListener('input', function(){
     rememberUsername();
+    paintOwnProfile();
     setStatus('', '');
   });
   usernameInput.addEventListener('blur', function(){
     usernameInput.value = rememberUsername();
+    paintOwnProfile();
+  });
+  paintOwnProfile();
+
+  function openPhotoPicker(){ if (!avatarBusy) photoInput.click(); }
+  profilePicker.addEventListener('click', openPhotoPicker);
+  photoChoose.addEventListener('click', openPhotoPicker);
+  photoInput.addEventListener('change', function(){
+    var file = photoInput.files && photoInput.files[0];
+    photoInput.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) {
+      setPhotoHelp('Choose an image file.', 'error');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setPhotoHelp('That photo is over 15 MB. Choose a smaller one.', 'error');
+      return;
+    }
+
+    setAvatarBusy(true);
+    setPhotoHelp('Preparing and uploading your profile photo…', '');
+    loadImageFile(file).then(function(source){
+      var optimized = optimizedAvatar(source);
+      if (source && source.close) source.close();
+      var version = Date.now();
+      return fetch(profileUrl(deviceId), {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({image:optimized, version:version, updated:{'.sv':'timestamp'}})
+      }).then(function(response){
+        if (!response.ok) throw new Error('Upload failed.');
+        return {image:optimized, version:version};
+      });
+    }).then(function(result){
+      avatarData = result.image;
+      avatarVersion = result.version;
+      storageSet(AVATAR_KEY, avatarData);
+      storageSet(AVATAR_VERSION_KEY, String(avatarVersion));
+      profileCache[deviceId] = {version:avatarVersion, image:avatarData};
+      paintOwnProfile();
+      setPhotoHelp('Profile photo saved on this device. Everyone will see it beside your comments.', 'success');
+      return loadComments(false);
+    }).catch(function(){
+      setPhotoHelp('That photo did not upload. Try another image.', 'error');
+    }).then(function(){ setAvatarBusy(false); });
+  });
+
+  photoRemove.addEventListener('click', function(){
+    if (avatarBusy || !avatarData) return;
+    setAvatarBusy(true);
+    setPhotoHelp('Removing your profile photo…', '');
+    fetch(profileUrl(deviceId), {method:'DELETE'}).then(function(response){
+      if (!response.ok) throw new Error('Remove failed.');
+      avatarData = '';
+      avatarVersion = 0;
+      storageRemove(AVATAR_KEY);
+      storageRemove(AVATAR_VERSION_KEY);
+      profileCache[deviceId] = {version:0, image:''};
+      paintOwnProfile();
+      setPhotoHelp('Profile photo removed. Your initial will show instead.', 'success');
+      return loadComments(false);
+    }).catch(function(){
+      setPhotoHelp('That photo could not be removed. Try again.', 'error');
+    }).then(function(){ setAvatarBusy(false); });
   });
   textInput.addEventListener('input', function(){
     chars.textContent = textInput.value.length + ' / 500';
@@ -1258,10 +1479,18 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
     list.appendChild(box);
   }
 
-  function render(data){
+  var profileCache = {};
+  function render(data, profiles){
     var comments = Object.keys(data || {}).map(function(id){
       var item = data[id] || {};
-      return {id:id, name:cleanUsername(item.name), text:String(item.text || '').trim().slice(0,500), ts:Number(item.ts) || 0};
+      return {
+        id:id,
+        name:cleanUsername(item.name),
+        text:String(item.text || '').trim().slice(0,500),
+        ts:Number(item.ts) || 0,
+        profileId:/^[A-Za-z0-9_-]{16,80}$/.test(item.profileId || '') ? item.profileId : '',
+        avatarVersion:Number(item.avatarVersion) || 0
+      };
     }).filter(function(item){ return item.name && item.text; });
 
     comments.sort(function(a,b){
@@ -1281,8 +1510,17 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
 
       var avatar = document.createElement('div');
       avatar.className = 'qi-comment-avatar';
-      avatar.setAttribute('aria-hidden', 'true');
-      avatar.textContent = item.name.charAt(0).toUpperCase();
+      var profile = item.profileId && profiles ? profiles[item.profileId] : null;
+      if (profile && validAvatar(profile.image)) {
+        var avatarImg = document.createElement('img');
+        avatarImg.src = profile.image;
+        avatarImg.alt = '@' + item.name + ' profile photo';
+        avatarImg.loading = 'lazy';
+        avatar.appendChild(avatarImg);
+      } else {
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = item.name.charAt(0).toUpperCase();
+      }
 
       var body = document.createElement('div');
       body.className = 'qi-comment-body';
@@ -1318,7 +1556,29 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
       if (!response.ok) throw new Error('Comments could not load.');
       return response.json();
     }).then(function(data){
-      render(data || {});
+      data = data || {};
+      var wanted = {};
+      Object.keys(data).forEach(function(id){
+        var item = data[id] || {};
+        if (/^[A-Za-z0-9_-]{16,80}$/.test(item.profileId || '')) {
+          wanted[item.profileId] = Math.max(wanted[item.profileId] || 0, Number(item.avatarVersion) || 0);
+        }
+      });
+      var jobs = Object.keys(wanted).filter(function(id){
+        return !profileCache[id] || profileCache[id].version !== wanted[id];
+      }).map(function(id){
+        return fetch(profileUrl(id), {cache:'no-store'}).then(function(response){
+          return response.ok ? response.json() : null;
+        }).then(function(profile){
+          profileCache[id] = {
+            version:wanted[id],
+            image:profile && validAvatar(profile.image) ? profile.image : ''
+          };
+        }).catch(function(){
+          if (!profileCache[id]) profileCache[id] = {version:wanted[id], image:''};
+        });
+      });
+      return Promise.all(jobs).then(function(){ render(data, profileCache); });
     }).catch(function(){
       if (showError) emptyState('Comments are taking a breather.', 'Refresh the page to try again.');
     }).then(function(){ loading = false; });
@@ -1326,6 +1586,10 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
 
   form.addEventListener('submit', function(event){
     event.preventDefault();
+    if (avatarBusy) {
+      setStatus('Your profile photo is still uploading.', 'error');
+      return;
+    }
     var name = rememberUsername();
     usernameInput.value = name;
     var text = textInput.value.trim();
@@ -1360,7 +1624,7 @@ fetch('https://quantuminuofficial.com/assets/counts.json', {cache:'no-store'}).t
     fetch(ENDPOINT, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:name, text:text.slice(0,500), ts:{'.sv':'timestamp'}})
+      body:JSON.stringify({name:name, text:text.slice(0,500), profileId:deviceId, avatarVersion:avatarVersion, ts:{'.sv':'timestamp'}})
     }).then(function(response){
       if (!response.ok) throw new Error('Post failed.');
       return response.json();
