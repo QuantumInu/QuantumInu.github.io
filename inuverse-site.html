@@ -607,35 +607,6 @@ body.lb-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .w.open .showbtn:hover{border-color:var(--cyan);color:#fff;box-shadow:0 0 22px #38bdf855}
 #games:not(.open) .showbtn{order:1}
 #games:not(.open) .row{order:2}
-
-/* ---- GALLERY + GIFS: actual gifs, random, old-layout expansion
-   (Jonathan 2026-12-11 08:47: "make sure this shows the actual gifs,
-   and same for gallery? So when you load its random and when you
-   expand its more like the old layout? ... The load more thing still
-   loads more"). Closed previews stay the compact widget tiles, but
-   the picks are shuffled fresh on every load and Gifs tiles are the
-   real animated files. Expanded, ONLY these two grids go back to
-   the pre-widget cards: 4 across on desktop, 2 up to 900px, 1 big
-   card per row on a phone (the old breakpoints exactly), 14px gaps,
-   18px corners, the full caption never clipped, and the old
-   Copy / Download / Share pills sitting inside the picture.
-   12 at a time, like the old pages; LOAD MORE appends the next 12. ---- */
-#galGrid,#gifGrid{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
-@media(min-width:521px){#galGrid,#gifGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:901px){#galGrid,#gifGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-#galGrid figure,#gifGrid figure{border-radius:18px}
-#galGrid figcaption,#gifGrid figcaption{padding:11px 12px;font-weight:800;font-size:14px;white-space:normal;overflow:visible;text-overflow:clip}
-#galGrid .imgwrap,#gifGrid .imgwrap{position:relative;display:block}
-#galGrid .gif-toggle,#gifGrid .gif-toggle{top:8px;right:8px;font-size:11px;padding:5px 10px}
-#galGrid .media-download,#gifGrid .media-download,#galGrid .media-copy,#gifGrid .media-copy,#galGrid .media-share,#gifGrid .media-share{
- position:absolute;bottom:8px;z-index:3;background:rgba(2,10,24,.78);color:#e0f2fe;border:1px solid #38bdf8aa;
- font-weight:900;font-size:10.5px;letter-spacing:.04em;height:24px;line-height:24px;padding:0 10px;width:auto;
- display:inline-flex;align-items:center;justify-content:center;border-radius:999px;text-decoration:none;
- white-space:nowrap;cursor:pointer;font-family:inherit;-webkit-appearance:none;appearance:none;backdrop-filter:blur(3px)}
-#galGrid .media-download,#gifGrid .media-download{left:50%;transform:translateX(-50%)}
-#galGrid .media-copy,#gifGrid .media-copy{left:8px}
-#galGrid .media-share,#gifGrid .media-share{right:8px}
-#galGrid .media-download:hover,#gifGrid .media-download:hover,#galGrid .media-copy:hover,#gifGrid .media-copy:hover,#galGrid .media-share:hover,#gifGrid .media-share:hover{background:#38bdf8;color:#02111f}
 </style>
 </head>
 <body>
@@ -1067,7 +1038,7 @@ document.addEventListener('click',e=>{
     .then(()=>flash('Copied ✓')).catch(link);
 });
 function mediaWidget(order,kind,prevId,gridId,searchId,moreId){
-  const PER=12; /* the old page size: 3 rows of 4 on desktop */
+  const PER=24; /* same-size tiles, 24 more per LOAD MORE (Jonathan 2026-12-11: they should stay same size) */
   let prev=0, started=false, shown=0, src=order, base=0;
   /* Closed preview: random picks off the top of the shuffle, only
      as many as the screen shows (12 phone / 24 above). Widening the
@@ -1085,7 +1056,7 @@ function mediaWidget(order,kind,prevId,gridId,searchId,moreId){
   function paint(reset){
     if(reset){shown=0;$(gridId).innerHTML=''}
     const next=src.slice(shown,shown+PER); shown+=next.length;
-    $(gridId).insertAdjacentHTML('beforeend',next.map(m=>memeTile(m,kind,true)).join(''));
+    $(gridId).insertAdjacentHTML('beforeend',next.map(m=>memeTile(m,kind,false)).join(''));
     if(!src.length)$(gridId).innerHTML='<p class="note">Nothing matches that. 🐾</p>';
     $(moreId).style.display=shown>=src.length?'none':'block';
     $(moreId).textContent='LOAD MORE · '+(base+shown).toLocaleString()+' / '+(base+src.length).toLocaleString();
