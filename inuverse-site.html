@@ -624,6 +624,18 @@ body.lb-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 #galGrid,#gifGrid{margin-top:8px}
 #vidGrid{margin-top:9px}
 .flowsearch{margin-top:4px}
+
+/* ---- NO DEAD SPACE AT CARD BOTTOMS (Jonathan 2026-12-11 14:23:
+   "There's too much space at the bottom of these cards"). The gap
+   was the always-reserved empty status line under Submit Your Own
+   and Generate Your Own (.status = 10px margin-top + 16px
+   min-height even with no text, on top of the card's normal 13px
+   padding = 39px of dead space). An empty status now takes no
+   space at all, so those cards end on the same 13px padding as
+   their sides; the moment a message is set (sending, sent, error,
+   cooldown) the line appears exactly as before. Same shared line
+   under Request A Game in expanded Games. Nothing else changes. */
+.status:empty{display:none}
 </style>
 </head>
 <body>
@@ -831,6 +843,51 @@ const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
 function copyLink(hash){navigator.clipboard.writeText(SITE+'inuverse-site'+hash).then(()=>toast('Link copied ✓')).catch(()=>toast(SITE+'inuverse-site'+hash))}
 document.addEventListener('click',e=>{const b=e.target.closest('.copy-link');if(b)copyLink(b.dataset.link)});
+
+/* ---- REAL DOWNLOADS (Jonathan 2026-12-11: "Download should let me
+   download the video and image... But it's opening in another tab
+   on mobile") ----
+   Why it opened a tab: the gifs and videos live cross-origin in
+   Firebase Storage, and browsers IGNORE the download attribute
+   cross-origin -- plus the lightbox button carried target=_blank,
+   and the video files are served Content-Disposition: inline
+   (the response-content-disposition override is ignored by the
+   Firebase v0 endpoint, checked 2026-12-11; direct GCS is 403).
+   So this brings back the old site's proven method (2026-10-22):
+   fetch the file, hand the browser a same-origin blob with a real
+   filename, and it saves -- no tab, page never moves. The bucket
+   already allows this site's origin (CORS checked on a gif and a
+   video), and the gallery stills are same-origin. ONE delegated
+   handler covers every scoped control -- baked preview tiles,
+   JS tiles (expanded / LOAD MORE / search), the lightbox, and a
+   Generate result -- and it reads the link at tap time, so a
+   Gallery card flipped to its GIF downloads the gif, flipped back
+   downloads the still. Songs and comic PDFs are NOT matched here
+   and keep doing exactly what they did. If the fetch itself truly
+   fails, the file opens the old way rather than doing nothing. */
+document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
+  const a=e.target.closest&&e.target.closest('a.media-download,#videos .vtile a[download],a.gen-download,#lbDownload');
+  if(!a||!a.href||a.href.endsWith('#'))return;
+  if(/\.pdf(?=[?#]|$)/i.test(a.href))return; /* comic PDF: untouched */
+  e.preventDefault(); e.stopPropagation();
+  if(a.dataset.dlBusy)return;
+  const url=a.href;
+  let name=(a.getAttribute('download')||'').trim();
+  if(!name){try{name=decodeURIComponent(url.split(/[?#]/)[0]).split('/').pop()}catch(x){}}
+  if(!name)name='quantum-inu';
+  a.dataset.dlBusy='1';
+  const was=a.textContent;
+  a.textContent=was.trim().length>2?'⏳ Downloading…':'⏳';
+  if(/\.(mp4|webm)(?=[?#]|$)/i.test(url))toast('Downloading video ⏳');
+  fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>{
+    const ou=URL.createObjectURL(b), t=document.createElement('a');
+    t.href=ou; t.download=name; t.style.display='none';
+    document.body.appendChild(t); t.click(); t.remove();
+    setTimeout(()=>URL.revokeObjectURL(ou),4000);
+  }).catch(()=>{toast('Download failed — opening file');window.open(url,'_blank')})
+    .then(()=>{delete a.dataset.dlBusy;a.textContent=was});
+});
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 
@@ -1190,7 +1247,7 @@ loaders.generate=()=>{
         if(d&&d.status==='done'&&d.resultUrl){
           busy=false;const vid=d.resultKind==='video'||/\.(mp4|webm)(\?|#|$)/i.test(d.resultUrl);
           stage((vid?'<video controls playsinline loop src="'+esc(d.resultUrl)+'"></video>':'<img class="res" src="'+esc(d.resultUrl)+'" alt="Your Quantum Inu creation">')
-            +'<a class="pill" target="_blank" rel="noopener" href="'+esc(d.resultUrl)+'">⬇ OPEN / SAVE</a>');note();return;
+            +'<a class="pill gen-download" download href="'+esc(d.resultUrl)+'">⬇ DOWNLOAD</a>');note();return;
         }
         if(d&&(d.status==='refused'||d.status==='failed')){busy=false;stage('<p>'+esc(d.error||'That one could not be made — try another scene.')+'</p>');note();return}
         if(Date.now()-t0>12*60*1000){busy=false;stage('<p>Still cooking — check back in a bit 🐾</p>');note();return}
