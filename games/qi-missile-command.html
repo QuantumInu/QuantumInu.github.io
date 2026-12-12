@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>QI Missile Command</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #070414;
+        --panel: #120a2e;
+        --panel-edge: #2c1a5e;
+        --ink: #efeaff;
+        --muted: #a79fd1;
+        --violet: #8b5cf6;
+        --cyan: #38e1ff;
+        --gold: #ffd75e;
+        --danger: #ff5470;
+        --ground: #1b0f3d;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: radial-gradient(120% 90% at 50% 0%, #170b38 0%, var(--bg) 55%) fixed, var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 100vh;
+      }
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 52px 14px 28px;
+      }
+      header.top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      h1 {
+        font-size: clamp(1.35rem, 4.5vw, 2rem);
+        margin: 0;
+        letter-spacing: 0.02em;
+        font-weight: 800;
+      }
+      h1 .qi { color: var(--cyan); }
+      h1 .cmd { color: var(--violet); }
+      .tagline {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .hud {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .stat {
+        background: var(--panel);
+        border: 1px solid var(--panel-edge);
+        border-radius: 10px;
+        padding: 8px 10px;
+        text-align: center;
+      }
+      .stat .label {
+        display: block;
+        font-size: 0.68rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .stat .value {
+        display: block;
+        font-size: 1.25rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.15;
+      }
+      .stat .value.gold { color: var(--gold); }
+      .stat .value.cyan { color: var(--cyan); }
+      .stage {
+        position: relative;
+        border: 1px solid var(--panel-edge);
+        border-radius: 14px;
+        overflow: hidden;
+        background: #05020f;
+        box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        text-align: center;
+        padding: 20px;
+        background: rgba(5, 2, 18, 0.72);
+        backdrop-filter: blur(2px);
+      }
+      .overlay[hidden] { display: none; }
+      .overlay h2 {
+        margin: 0;
+        font-size: clamp(1.4rem, 5vw, 2.2rem);
+        font-weight: 800;
+      }
+      .overlay p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 44ch;
+        line-height: 1.45;
+      }
+      .overlay .final-score {
+        font-size: 1.1rem;
+        color: var(--gold);
+        font-weight: 700;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      button {
+        appearance: none;
+        border: 1px solid var(--panel-edge);
+        background: var(--panel);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 700;
+        border-radius: 10px;
+        padding: 10px 18px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--violet); }
+      button:active { transform: translateY(1px); }
+      button.primary {
+        background: linear-gradient(135deg, #6d28d9, #8b5cf6);
+        border-color: #a78bfa;
+        color: #fff;
+      }
+      button:disabled { opacity: 0.45; cursor: default; }
+      .howto {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.55;
+      }
+      .howto strong { color: var(--ink); }
+      .howto ul { margin: 6px 0 0; padding-left: 1.2em; }
+      .howto li { margin: 3px 0; }
+      @media (max-width: 520px) {
+        .hud { grid-template-columns: repeat(2, 1fr); }
+        .controls button { flex: 1 1 auto; }
+      }
+    
+      /* ---- leaderboard + like (site integration, same as the other game pages) ---- */
+      #likeBtn { display: inline-flex; gap: 6px; align-items: center; }
+      #likeBtn .heart { font-size: 17px; }
+      .lb-form { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; width: 100%; margin-top: 4px; }
+      .lb-form input { font: inherit; font-size: 15px; color: #efeaff; background: rgba(255,255,255,.08);
+        border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 8px 16px; width: 210px; max-width: 72vw; text-align: center; }
+      .lb-form input::placeholder { color: rgba(239,234,255,.5); }
+      .lb-form input:focus-visible { outline: 2px solid #ffd23f; outline-offset: 1px; }
+      .lb-form button { border: none; border-radius: 999px; background: var(--violet); color: #fff;
+        font-weight: 700; font-size: 1rem; padding: 8px 22px; min-height: 2.5rem; cursor: pointer; }
+      .lb-msg { min-height: 20px; font-size: 14px; color: #ffd23f; font-weight: 700; text-align: center; }
+      .lb-msg.err { color: #ff9db0; } .lb-msg.ok { color: #7dfcd4; }
+      #overBoard { width: 100%; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+      table.board { width: 100%; max-width: 340px; margin: 4px auto 0; border-collapse: collapse; font-size: 14.5px;
+        color: #efeaff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
+      table.board th { text-align: left; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; padding: 7px 10px; }
+      table.board th.r, table.board td.r { text-align: right; }
+      table.board td { padding: 6px 10px; border-top: 1px solid rgba(255,255,255,.09); font-weight: 700; text-align: left; }
+      table.board tr.me td { color: #ffd23f; background: rgba(245,197,66,.1); }
+      .board-note { text-align: center; font-size: 14px; opacity: .85; padding: 8px 4px; color: #efeaff; }
+      #lbPanel { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+        background: rgba(4,2,12,.82); z-index: 60; padding: 16px; }
+      #lbPanel.show { display: flex; }
+      .lb-card { background: #120a33; border: 1px solid rgba(255,255,255,.2); border-radius: 16px; padding: 22px 18px;
+        width: 100%; max-width: 380px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; align-items: center;
+        box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+      .lb-card .lb-title { font-size: 20px; font-weight: 800; color: var(--gold); }
+      .lb-card table.board { max-width: none; }
+      #lbClose { border: none; border-radius: 999px; background: var(--violet); color: #fff; cursor: pointer;
+        font-weight: 700; font-size: 1rem; padding: 8px 26px; min-height: 2.5rem; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div>
+          <h1><span class="qi">QI</span> <span class="cmd">MISSILE COMMAND</span></h1>
+          <p class="tagline">Hold the wall. Six cities, three batteries — don't let the sky fall.</p>
+        </div>
+      </header>
+
+      <div class="hud" aria-live="polite">
+        <div class="stat"><span class="label">Score</span><span class="value gold" id="hud-score">0</span></div>
+        <div class="stat"><span class="label">Wave</span><span class="value cyan" id="hud-wave">1</span></div>
+        <div class="stat"><span class="label">Cities</span><span class="value" id="hud-cities">6 / 6</span></div>
+        <div class="stat"><span class="label">Best</span><span class="value" id="hud-best">0</span></div>
+      </div>
+
+      <div class="stage">
+        <canvas id="game" width="880" height="560" aria-label="Missile Command playfield"></canvas>
+        <div class="overlay" id="overlay">
+          <h2 id="ov-title">Defend the cities</h2>
+          <p id="ov-text">Enemy missiles are inbound. Tap or click the sky to fire an interceptor from your nearest battery — the blast cloud is what does the killing, so lead your targets.</p>
+          <p class="final-score" id="ov-score" hidden></p>
+          <form class="lb-form" id="lbForm" hidden>
+            <input id="lbName" type="text" maxlength="16" placeholder="Name for the leaderboard" autocomplete="off">
+            <button id="lbSubmit" type="submit">Submit Score</button>
+          </form>
+          <div class="lb-msg" id="lbMsg" hidden></div>
+          <div id="overBoard" hidden></div>
+          <button class="primary" id="ov-button">Launch Defense</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="btn-start">Start</button>
+        <button id="btn-pause" disabled>Pause</button>
+        <button id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
+        <button id="likeBtn" type="button" aria-label="Like this game"><span class="heart">🤍</span><span id="likeCount">–</span></button>
+        <button id="btn-sound" aria-pressed="true">Sound: On</button>
+      </div>
+
+      <div class="howto">
+        <strong>How to play</strong>
+        <ul>
+          <li><strong>Tap / click</strong> anywhere in the sky to fire. The closest battery with ammo launches; each battery holds 10 missiles per wave.</li>
+          <li>Explosions grow, linger, then shrink — anything that flies into the fireball dies, including other enemy missiles. Chain them.</li>
+          <li>From wave 3, some missiles <strong>split into MIRVs</strong>. From wave 4, bombers cross the sky — shoot them down for bonus points.</li>
+          <li>Scoring: missile 25 · bomber 100 · surviving city 100 · surviving battery 50, all × wave number at wave's end. Bonus cities at 10,000 and 25,000 points.</li>
+          <li>The game ends when all six cities are gone. Surviving batteries can't save you — protect the cities.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="lbPanel">
+      <div class="lb-card">
+        <div class="lb-title">🏆 Missile Command Leaderboard</div>
+        <div id="lbPanelBody"><div class="board-note">Loading…</div></div>
+        <button id="lbClose" type="button">Close</button>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var W = 880, H = 560, GROUND_H = 64, GROUND_Y = H - GROUND_H;
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+
+        var hudScore = document.getElementById("hud-score");
+        var hudWave = document.getElementById("hud-wave");
+        var hudCities = document.getElementById("hud-cities");
+        var hudBest = document.getElementById("hud-best");
+        var overlay = document.getElementById("overlay");
+        var ovTitle = document.getElementById("ov-title");
+        var ovText = document.getElementById("ov-text");
+        var ovScore = document.getElementById("ov-score");
+        var ovButton = document.getElementById("ov-button");
+        var btnStart = document.getElementById("btn-start");
+        var btnPause = document.getElementById("btn-pause");
+        var btnSound = document.getElementById("btn-sound");
+
+        // ---- Layout: 3 batteries, 6 cities along the ground ----
+        function bx(f) { return Math.round(W * f); }
+        var BASE_X = [bx(0.06), bx(0.50), bx(0.94)];
+        var CITY_X = [bx(0.17), bx(0.28), bx(0.39), bx(0.61), bx(0.72), bx(0.83)];
+
+        // ---- Audio (tiny synth, created on first user gesture) ----
+        var audioCtx = null, soundOn = true;
+        function ac() {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        }
+        function boom(big) {
+          if (!soundOn) return;
+          var a = ac(); if (!a) return;
+          var dur = big ? 0.5 : 0.3;
+          var buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+          var src = a.createBufferSource(); src.buffer = buf;
+          var f = a.createBiquadFilter(); f.type = "lowpass";
+          f.frequency.setValueAtTime(big ? 900 : 1400, a.currentTime);
+          f.frequency.exponentialRampToValueAtTime(60, a.currentTime + dur);
+          var g = a.createGain();
+          g.gain.setValueAtTime(big ? 0.5 : 0.3, a.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+          src.connect(f); f.connect(g); g.connect(a.destination);
+          src.start();
+        }
+        function launchBlip() {
+          if (!soundOn) return;
+          var a = ac(); if (!a) return;
+          var o = a.createOscillator(), g = a.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(180, a.currentTime);
+          o.frequency.exponentialRampToValueAtTime(720, a.currentTime + 0.18);
+          g.gain.setValueAtTime(0.08, a.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.2);
+          o.connect(g); g.connect(a.destination);
+          o.start(); o.stop(a.currentTime + 0.22);
+        }
+
+        // ---- Stars (fixed backdrop) ----
+        var stars = [];
+        (function () {
+          var seed = 1234567;
+          function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+          for (var i = 0; i < 130; i++) {
+            stars.push({ x: rnd() * W, y: rnd() * (GROUND_Y - 40), r: rnd() * 1.4 + 0.3, tw: rnd() * Math.PI * 2 });
+          }
+        })();
+
+        // ---- Game state ----
+        var state = "menu"; // menu | playing | paused | waveclear | gameover
+        var score = 0, best = 0, wave = 1;
+        var cities = [], bases = [];
+        var enemyMissiles = [], interceptors = [], explosions = [], planes = [], particles = [], floaters = [];
+        var spawnQueue = 0, spawnTimer = 0, waveTime = 0, planeTimer = 0;
+        var bonusCityAt = [10000, 25000], bonusIdx = 0;
+        var crosshair = { x: W / 2, y: H / 3, seen: false };
+        var lastTs = 0, rafId = null;
+
+        function resetCities() {
+          cities = CITY_X.map(function (x) { return { x: x, alive: true, rubble: 0 }; });
+        }
+        function resetBases() {
+          bases = BASE_X.map(function (x) { return { x: x, alive: true, ammo: 10 }; });
+        }
+        function newGame() {
+          score = 0; wave = 1; bonusIdx = 0;
+          resetCities(); resetBases();
+          startWave();
+        }
+        function startWave() {
+          bases.forEach(function (b) { if (b.alive) b.ammo = 10; });
+          enemyMissiles = []; interceptors = []; explosions = []; planes = []; particles = []; floaters = [];
+          spawnQueue = 10 + wave * 4;
+          spawnTimer = 1.2;
+          waveTime = 0;
+          planeTimer = 6 + Math.random() * 6;
+          state = "playing";
+          updateHud();
+          hideOverlay();
+          btnPause.disabled = false;
+          btnPause.textContent = "Pause";
+          btnStart.textContent = "Restart";
+        }
+        function waveSpeed() { return 26 + wave * 7; }        // px/s base fall speed
+        function spawnInterval() { return Math.max(0.35, 1.5 - wave * 0.11); }
+
+        function pickTarget() {
+          var targets = [];
+          cities.forEach(function (c, i) { if (c.alive) targets.push({ kind: "city", i: i, x: c.x }); });
+          bases.forEach(function (b, i) { if (b.alive) targets.push({ kind: "base", i: i, x: b.x }); });
+          if (!targets.length) return null;
+          return targets[Math.floor(Math.random() * targets.length)];
+        }
+
+        function spawnEnemy() {
+          var t = pickTarget();
+          if (!t) return;
+          var sx = Math.random() * W;
+          var speed = waveSpeed() * (0.75 + Math.random() * 0.6);
+          var dx = t.x - sx, dy = GROUND_Y - (-10);
+          var len = Math.sqrt(dx * dx + dy * dy);
+          var canSplit = wave >= 3 && Math.random() < 0.28;
+          enemyMissiles.push({
+            x: sx, y: -10, sx: sx, sy: -10,
+            vx: dx / len * speed, vy: dy / len * speed,
+            target: t, splitAt: canSplit ? (0.35 + Math.random() * 0.3) : -1, split: canSplit
+          });
+        }
+
+        function splitMissile(m) {
+          var n = 2 + Math.floor(Math.random() * 2);
+          for (var i = 0; i < n; i++) {
+            var t = pickTarget();
+            if (!t) return;
+            var speed = waveSpeed() * (0.85 + Math.random() * 0.5);
+            var dx = t.x - m.x, dy = GROUND_Y - m.y;
+            var len = Math.sqrt(dx * dx + dy * dy) || 1;
+            enemyMissiles.push({
+              x: m.x, y: m.y, sx: m.x, sy: m.y,
+              vx: dx / len * speed, vy: dy / len * speed,
+              target: t, splitAt: -1, split: false
+            });
+          }
+        }
+
+        function fireInterceptor(tx, ty) {
+          if (state !== "playing") return;
+          if (ty > GROUND_Y - 6) ty = GROUND_Y - 6;
+          var bestBase = null, bestDist = Infinity;
+          bases.forEach(function (b) {
+            if (!b.alive || b.ammo <= 0) return;
+            var d = Math.abs(b.x - tx);
+            if (d < bestDist) { bestDist = d; bestBase = b; }
+          });
+          if (!bestBase) return;
+          bestBase.ammo--;
+          var sx = bestBase.x, sy = GROUND_Y - 26;
+          var dx = tx - sx, dy = ty - sy;
+          var len = Math.sqrt(dx * dx + dy * dy) || 1;
+          var speed = 620;
+          interceptors.push({ x: sx, y: sy, sx: sx, sy: sy, tx: tx, ty: ty, vx: dx / len * speed, vy: dy / len * speed });
+          launchBlip();
+          updateHud();
+        }
+
+        function explode(x, y, friendly) {
+          explosions.push({ x: x, y: y, r: 2, maxR: friendly ? 46 : 34, phase: 0, friendly: !!friendly });
+          boom(friendly);
+          for (var i = 0; i < 10; i++) {
+            var a = Math.random() * Math.PI * 2, s = 30 + Math.random() * 90;
+            particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, t: 0 });
+          }
+        }
+
+        function addScore(n, x, y) {
+          score += n;
+          if (x !== undefined) floaters.push({ x: x, y: y, text: "+" + n, t: 0 });
+          // Bonus city rebuild
+          if (bonusIdx < bonusCityAt.length && score >= bonusCityAt[bonusIdx]) {
+            bonusIdx++;
+            var dead = cities.filter(function (c) { return !c.alive; });
+            if (dead.length) {
+              dead[0].alive = true; dead[0].rubble = 0;
+              floaters.push({ x: dead[0].x, y: GROUND_Y - 60, text: "CITY REBUILT!", t: 0, big: true });
+            }
+          }
+          if (score > best) { best = score; }
+          updateHud();
+        }
+
+        function citiesAlive() { return cities.filter(function (c) { return c.alive; }).length; }
+
+        function updateHud() {
+          hudScore.textContent = score.toLocaleString("en-US");
+          hudWave.textContent = wave;
+          hudCities.textContent = citiesAlive() + " / 6";
+          hudBest.textContent = best.toLocaleString("en-US");
+        }
+
+        // ---- Update ----
+        function update(dt) {
+          waveTime += dt;
+
+          // Spawning
+          if (spawnQueue > 0) {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+              spawnEnemy();
+              if (wave >= 5 && Math.random() < 0.3) spawnEnemy();
+              spawnQueue--;
+              spawnTimer = spawnInterval() * (0.6 + Math.random() * 0.8);
+            }
+          }
+          // Bombers
+          if (wave >= 4) {
+            planeTimer -= dt;
+            if (planeTimer <= 0) {
+              var dir = Math.random() < 0.5 ? 1 : -1;
+              planes.push({ x: dir > 0 ? -40 : W + 40, y: 50 + Math.random() * 90, vx: dir * (55 + wave * 4) });
+              planeTimer = 11 + Math.random() * 9;
+            }
+          }
+
+          // Enemy missiles
+          for (var i = enemyMissiles.length - 1; i >= 0; i--) {
+            var m = enemyMissiles[i];
+            m.x += m.vx * dt; m.y += m.vy * dt;
+            if (m.split && m.splitAt > 0) {
+              var travelled = (m.y - m.sy) / (GROUND_Y - m.sy);
+              if (travelled >= m.splitAt) {
+                m.split = false;
+                splitMissile(m);
+              }
+            }
+            // Killed by an explosion?
+            var dead = false;
+            for (var e = 0; e < explosions.length; e++) {
+              var ex = explosions[e];
+              var ddx = m.x - ex.x, ddy = m.y - ex.y;
+              if (ddx * ddx + ddy * ddy <= ex.r * ex.r) { dead = true; break; }
+            }
+            if (dead) {
+              addScore(25 * wave, m.x, m.y);
+              explode(m.x, m.y, false);
+              enemyMissiles.splice(i, 1);
+              continue;
+            }
+            // Reached ground / target
+            if (m.y >= GROUND_Y - 4) {
+              explode(m.x, GROUND_Y - 6, false);
+              impactAt(m.x);
+              enemyMissiles.splice(i, 1);
+            }
+          }
+
+          // Interceptors
+          for (var j = interceptors.length - 1; j >= 0; j--) {
+            var it = interceptors[j];
+            it.x += it.vx * dt; it.y += it.vy * dt;
+            var ddx2 = it.tx - it.x, ddy2 = it.ty - it.y;
+            if (ddx2 * ddx2 + ddy2 * ddy2 < 100 || (it.vy < 0 && it.y <= it.ty)) {
+              explode(it.tx, it.ty, true);
+              interceptors.splice(j, 1);
+            }
+          }
+
+          // Planes vs explosions
+          for (var p = planes.length - 1; p >= 0; p--) {
+            var pl = planes[p];
+            pl.x += pl.vx * dt;
+            var hit = false;
+            for (var e2 = 0; e2 < explosions.length; e2++) {
+              var ex2 = explosions[e2];
+              var pdx = pl.x - ex2.x, pdy = pl.y - ex2.y;
+              if (pdx * pdx + pdy * pdy <= (ex2.r + 14) * (ex2.r + 14)) { hit = true; break; }
+            }
+            if (hit) {
+              addScore(100 * wave, pl.x, pl.y);
+              explode(pl.x, pl.y, false);
+              planes.splice(p, 1);
+              continue;
+            }
+            if (pl.x < -60 || pl.x > W + 60) planes.splice(p, 1);
+          }
+
+          // Explosions lifecycle: grow, hold, shrink
+          for (var k = explosions.length - 1; k >= 0; k--) {
+            var exx = explosions[k];
+            if (exx.phase === 0) {
+              exx.r += 130 * dt;
+              if (exx.r >= exx.maxR) { exx.r = exx.maxR; exx.phase = 1; exx.hold = 0.28; }
+            } else if (exx.phase === 1) {
+              exx.hold -= dt;
+              if (exx.hold <= 0) exx.phase = 2;
+            } else {
+              exx.r -= 95 * dt;
+              if (exx.r <= 1) explosions.splice(k, 1);
+            }
+          }
+
+          // Particles & floaters
+          for (var q = particles.length - 1; q >= 0; q--) {
+            var pt = particles[q];
+            pt.t += dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 60 * dt;
+            if (pt.t >= pt.life) particles.splice(q, 1);
+          }
+          for (var f = floaters.length - 1; f >= 0; f--) {
+            floaters[f].t += dt; floaters[f].y -= 26 * dt;
+            if (floaters[f].t > 1.1) floaters.splice(f, 1);
+          }
+
+          // Wave clear?
+          if (spawnQueue <= 0 && enemyMissiles.length === 0 && state === "playing") {
+            endWave();
+          }
+          // Game over?
+          if (citiesAlive() === 0 && state === "playing") {
+            gameOver();
+          }
+        }
+
+        function impactAt(x) {
+          cities.forEach(function (c) {
+            if (c.alive && Math.abs(c.x - x) < 34) {
+              c.alive = false; c.rubble = 1;
+              floaters.push({ x: c.x, y: GROUND_Y - 56, text: "CITY LOST", t: 0, big: true, bad: true });
+            }
+          });
+          bases.forEach(function (b) {
+            if (b.alive && Math.abs(b.x - x) < 30) {
+              b.alive = false; b.ammo = 0;
+              floaters.push({ x: b.x, y: GROUND_Y - 56, text: "BATTERY DOWN", t: 0, big: true, bad: true });
+            }
+          });
+          updateHud();
+        }
+
+        function endWave() {
+          var cityBonus = citiesAlive() * 100 * wave;
+          var baseBonus = bases.filter(function (b) { return b.alive; }).length * 50 * wave;
+          var leftover = 0;
+          bases.forEach(function (b) { if (b.alive) leftover += b.ammo; });
+          var ammoBonus = leftover * 5 * wave;
+          var total = cityBonus + baseBonus + ammoBonus;
+          score += total;
+          if (score > best) best = score;
+          state = "waveclear";
+          ovTitle.textContent = "Wave " + wave + " held!";
+          ovText.textContent =
+            "Cities standing: " + cityBonus.toLocaleString("en-US") + " pts · Batteries: " +
+            baseBonus.toLocaleString("en-US") + " pts · Leftover missiles: " + ammoBonus.toLocaleString("en-US") + " pts.";
+          ovScore.hidden = false;
+          ovScore.textContent = "Score: " + score.toLocaleString("en-US");
+          ovButton.textContent = "Start Wave " + (wave + 1);
+          overlay.hidden = false;
+          btnPause.disabled = true;
+          updateHud();
+        }
+
+        function gameOver() {
+          state = "gameover";
+          if (score > best) best = score;
+          ovTitle.textContent = "The sky fell.";
+          ovText.textContent = "All six cities are gone on wave " + wave + ". The Inuverse remembers the ones who held the wall.";
+          ovScore.hidden = false;
+          ovScore.textContent = "Final score: " + score.toLocaleString("en-US") + " · Best: " + best.toLocaleString("en-US");
+          ovButton.textContent = "Play Again";
+          overlay.hidden = false;
+          btnPause.disabled = true;
+          updateHud();
+        }
+
+        // ---- Drawing ----
+        function drawCity(c, t) {
+          var x = c.x, base = GROUND_Y;
+          ctx.save();
+          if (!c.alive) {
+            ctx.fillStyle = "#3a2b1c";
+            ctx.beginPath();
+            ctx.moveTo(x - 22, base);
+            ctx.lineTo(x - 12, base - 9);
+            ctx.lineTo(x - 4, base - 4);
+            ctx.lineTo(x + 3, base - 12);
+            ctx.lineTo(x + 12, base - 5);
+            ctx.lineTo(x + 22, base);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "rgba(255,120,60,0.55)";
+            ctx.fillRect(x - 3, base - 6, 3, 3);
+            ctx.fillRect(x + 7, base - 4, 2, 2);
+            ctx.restore();
+            return;
+          }
+          // Domed buildings
+          ctx.fillStyle = "#241257";
+          ctx.strokeStyle = "#7c5cff";
+          ctx.lineWidth = 1.4;
+          var buildings = [[-20, 15, 22], [-6, 20, 30], [8, 16, 24], [18, 11, 17]];
+          for (var i = 0; i < buildings.length; i++) {
+            var b = buildings[i];
+            ctx.beginPath();
+            ctx.rect(x + b[0], base - b[2], b[1], b[2]);
+            ctx.fill(); ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + b[0] + b[1] / 2, base - b[2], b[1] / 2, Math.PI, 0);
+            ctx.fill(); ctx.stroke();
+          }
+          // Windows
+          ctx.fillStyle = "#ffd75e";
+          var flicker = Math.sin(t * 2 + x) > -0.7;
+          ctx.fillRect(x - 15, base - 13, 3, 4);
+          if (flicker) ctx.fillRect(x - 1, base - 20, 3, 4);
+          ctx.fillRect(x + 11, base - 15, 3, 4);
+          ctx.fillRect(x + 20, base - 9, 2, 3);
+          // QI beacon on the tallest dome
+          ctx.fillStyle = "#38e1ff";
+          ctx.beginPath();
+          ctx.arc(x + 4, base - 41, 2.4 + Math.sin(t * 3 + x) * 0.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        function drawBase(b) {
+          var x = b.x, base = GROUND_Y;
+          ctx.save();
+          if (!b.alive) {
+            ctx.fillStyle = "#33241a";
+            ctx.beginPath();
+            ctx.moveTo(x - 24, base);
+            ctx.lineTo(x - 10, base - 8);
+            ctx.lineTo(x + 2, base - 3);
+            ctx.lineTo(x + 14, base - 10);
+            ctx.lineTo(x + 24, base);
+            ctx.closePath(); ctx.fill();
+            ctx.restore();
+            return;
+          }
+          // Silo mound
+          ctx.fillStyle = "#2a1560";
+          ctx.strokeStyle = "#8b5cf6";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x - 26, base);
+          ctx.quadraticCurveTo(x, base - 34, x + 26, base);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // Launcher
+          ctx.fillStyle = "#c9b8ff";
+          ctx.fillRect(x - 3, base - 34, 6, 12);
+          ctx.beginPath();
+          ctx.moveTo(x - 6, base - 22); ctx.lineTo(x, base - 40); ctx.lineTo(x + 6, base - 22);
+          ctx.closePath(); ctx.fill();
+          // Ammo pips
+          for (var i = 0; i < 10; i++) {
+            ctx.fillStyle = i < b.ammo ? "#38e1ff" : "rgba(120,110,180,0.35)";
+            ctx.fillRect(x - 20 + i * 4.2, base + 8, 3, 7);
+          }
+          ctx.restore();
+        }
+
+        function drawPlane(pl, t) {
+          ctx.save();
+          ctx.translate(pl.x, pl.y);
+          if (pl.vx < 0) ctx.scale(-1, 1);
+          ctx.fillStyle = "#ff5470";
+          ctx.strokeStyle = "#ffb3c2";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-20, 0); ctx.lineTo(8, -5); ctx.lineTo(22, 0); ctx.lineTo(8, 5);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ffd75e";
+          ctx.fillRect(-2, -8, 8, 4);
+          ctx.fillRect(-14, 4, 10, 4);
+          if (Math.floor(t * 8) % 2 === 0) { ctx.fillStyle = "#fff"; ctx.fillRect(24, -1, 3, 2); }
+          ctx.restore();
+        }
+
+        function draw(t) {
+          // Sky
+          var grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+          grad.addColorStop(0, "#0a0530");
+          grad.addColorStop(0.6, "#120838");
+          grad.addColorStop(1, "#1d0b45");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, GROUND_Y + 1);
+          // Stars
+          ctx.fillStyle = "#cfd6ff";
+          for (var i = 0; i < stars.length; i++) {
+            var s = stars[i];
+            ctx.globalAlpha = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.6 + s.tw));
+            ctx.fillRect(s.x, s.y, s.r, s.r);
+          }
+          ctx.globalAlpha = 1;
+          // Moon
+          ctx.fillStyle = "#e8e4ff";
+          ctx.beginPath(); ctx.arc(W - 92, 62, 24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#0a0530";
+          ctx.beginPath(); ctx.arc(W - 102, 54, 20, 0, Math.PI * 2); ctx.fill();
+
+          // Ground
+          ctx.fillStyle = "#170b38";
+          ctx.fillRect(0, GROUND_Y, W, GROUND_H);
+          ctx.fillStyle = "#8b5cf6";
+          ctx.fillRect(0, GROUND_Y, W, 2);
+
+          bases.forEach(drawBase);
+          cities.forEach(function (c) { drawCity(c, t); });
+
+          // Enemy trails + heads
+          enemyMissiles.forEach(function (m) {
+            ctx.strokeStyle = "rgba(255,84,112,0.75)";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(m.sx, m.sy); ctx.lineTo(m.x, m.y); ctx.stroke();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(m.x, m.y, 2.6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#ff5470";
+            ctx.beginPath(); ctx.arc(m.x, m.y, 4.6, 0, Math.PI * 2); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
+          });
+          // Interceptor trails + heads
+          interceptors.forEach(function (it) {
+            ctx.strokeStyle = "rgba(56,225,255,0.8)";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(it.sx, it.sy); ctx.lineTo(it.x, it.y); ctx.stroke();
+            ctx.fillStyle = "#dff8ff";
+            ctx.beginPath(); ctx.arc(it.x, it.y, 2.4, 0, Math.PI * 2); ctx.fill();
+            // Target marker
+            ctx.strokeStyle = "rgba(56,225,255,0.6)";
+            ctx.beginPath();
+            ctx.moveTo(it.tx - 6, it.ty); ctx.lineTo(it.tx + 6, it.ty);
+            ctx.moveTo(it.tx, it.ty - 6); ctx.lineTo(it.tx, it.ty + 6);
+            ctx.stroke();
+          });
+
+          planes.forEach(function (pl) { drawPlane(pl, t); });
+
+          // Explosions
+          explosions.forEach(function (ex) {
+            var g = ctx.createRadialGradient(ex.x, ex.y, 0, ex.x, ex.y, ex.r);
+            if (ex.friendly) {
+              g.addColorStop(0, "rgba(255,255,255,0.95)");
+              g.addColorStop(0.35, "rgba(120,230,255,0.85)");
+              g.addColorStop(0.75, "rgba(139,92,246,0.55)");
+              g.addColorStop(1, "rgba(139,92,246,0)");
+            } else {
+              g.addColorStop(0, "rgba(255,240,200,0.95)");
+              g.addColorStop(0.4, "rgba(255,150,60,0.85)");
+              g.addColorStop(0.8, "rgba(255,60,80,0.5)");
+              g.addColorStop(1, "rgba(255,60,80,0)");
+            }
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.fill();
+          });
+
+          // Particles
+          particles.forEach(function (p) {
+            ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+            ctx.fillStyle = "#ffb066";
+            ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+          });
+          ctx.globalAlpha = 1;
+
+          // Floaters
+          floaters.forEach(function (f) {
+            ctx.globalAlpha = Math.max(0, 1 - f.t / 1.1);
+            ctx.font = (f.big ? "800 17px" : "700 13px") + " 'Avenir Next','Segoe UI',sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = f.bad ? "#ff5470" : (f.big ? "#38e1ff" : "#ffd75e");
+            ctx.fillText(f.text, f.x, f.y);
+          });
+          ctx.globalAlpha = 1;
+
+          // Crosshair
+          if (crosshair.seen && (state === "playing")) {
+            ctx.strokeStyle = "rgba(239,234,255,0.75)";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(crosshair.x, crosshair.y, 9, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(crosshair.x - 14, crosshair.y); ctx.lineTo(crosshair.x - 5, crosshair.y);
+            ctx.moveTo(crosshair.x + 5, crosshair.y); ctx.lineTo(crosshair.x + 14, crosshair.y);
+            ctx.moveTo(crosshair.x, crosshair.y - 14); ctx.lineTo(crosshair.x, crosshair.y - 5);
+            ctx.moveTo(crosshair.x, crosshair.y + 5); ctx.lineTo(crosshair.x, crosshair.y + 14);
+            ctx.stroke();
+          }
+
+          // Wave banner
+          if (state === "playing" && waveTime < 2.2) {
+            ctx.globalAlpha = Math.min(1, (2.2 - waveTime) / 0.6);
+            ctx.font = "800 30px 'Avenir Next','Segoe UI',sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#efeaff";
+            ctx.fillText("WAVE " + wave, W / 2, 120);
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // ---- Main loop ----
+        function loop(ts) {
+          if (!lastTs) lastTs = ts;
+          var dt = Math.min(0.05, (ts - lastTs) / 1000);
+          lastTs = ts;
+          if (state === "playing") update(dt);
+          draw(ts / 1000);
+          rafId = requestAnimationFrame(loop);
+        }
+        rafId = requestAnimationFrame(loop);
+
+        // ---- Input ----
+        function canvasPos(evt) {
+          var r = canvas.getBoundingClientRect();
+          var cx = (evt.touches ? evt.touches[0].clientX : evt.clientX);
+          var cy = (evt.touches ? evt.touches[0].clientY : evt.clientY);
+          return { x: (cx - r.left) * (W / r.width), y: (cy - r.top) * (H / r.height) };
+        }
+        canvas.addEventListener("pointermove", function (e) {
+          var p = canvasPos(e);
+          crosshair.x = p.x; crosshair.y = p.y; crosshair.seen = true;
+        });
+        canvas.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          ac();
+          var p = canvasPos(e);
+          crosshair.x = p.x; crosshair.y = p.y; crosshair.seen = true;
+          fireInterceptor(p.x, p.y);
+        });
+        // Keyboard: 1/2/3 fire from that battery at the crosshair
+        document.addEventListener("keydown", function (e) {
+          if (state !== "playing") return;
+          var idx = ["1", "2", "3"].indexOf(e.key);
+          if (idx >= 0) {
+            var b = bases[idx];
+            if (b && b.alive && b.ammo > 0) {
+              b.ammo--;
+              var sx = b.x, sy = GROUND_Y - 26, tx = crosshair.x, ty = Math.min(crosshair.y, GROUND_Y - 6);
+              var dx = tx - sx, dy = ty - sy, len = Math.sqrt(dx * dx + dy * dy) || 1, sp = 620;
+              interceptors.push({ x: sx, y: sy, sx: sx, sy: sy, tx: tx, ty: ty, vx: dx / len * sp, vy: dy / len * sp });
+              launchBlip(); updateHud();
+            }
+          }
+          if (e.key === " " || e.key === "Enter") { e.preventDefault(); fireInterceptor(crosshair.x, crosshair.y); }
+        });
+
+        function hideOverlay() { overlay.hidden = true; }
+
+        function startFromUi() {
+          ac();
+          if (state === "waveclear") { wave++; startWave(); return; }
+          newGame();
+        }
+        ovButton.addEventListener("click", startFromUi);
+        btnStart.addEventListener("click", startFromUi);
+        btnPause.addEventListener("click", function () {
+          if (state === "playing") {
+            state = "paused";
+            btnPause.textContent = "Resume";
+            ovTitle.textContent = "Paused";
+            ovText.textContent = "The sky waits for no one — but it will wait for you, just this once.";
+            ovScore.hidden = true;
+            ovButton.textContent = "Resume";
+            overlay.hidden = false;
+          } else if (state === "paused") {
+            state = "playing";
+            btnPause.textContent = "Pause";
+            hideOverlay();
+          }
+        });
+        ovButton.addEventListener("click", function () {
+          if (state === "paused") {
+            state = "playing";
+            btnPause.textContent = "Pause";
+            hideOverlay();
+          }
+        });
+        btnSound.addEventListener("click", function () {
+          soundOn = !soundOn;
+          btnSound.textContent = "Sound: " + (soundOn ? "On" : "Off");
+          btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+          if (soundOn) ac();
+        });
+
+        resetCities(); resetBases();
+        updateHud();
+        draw(0);
+      })();
+    </script>
+    <script>
+      (function () {
+        "use strict";
+        /* ================= leaderboard + likes (Firebase, lazy) ================= */
+        var FB_CONFIG = {"apiKey":"AIzaSyAWRIgijYLkeNefIhqA_MS8W5YpEfRjQs0","authDomain":"quantum-inu-games.firebaseapp.com","projectId":"quantum-inu-games","storageBucket":"quantum-inu-games.firebasestorage.app","messagingSenderId":"996089422788","appId":"1:996089422788:web:3c0917eeb3d1fdd1acba91"};
+        var fbPromise = null;
+        function loadFirebase() {
+          if (!fbPromise) {
+            fbPromise = (async function () {
+              var appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+              var fsMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+              var app = appMod.initializeApp(FB_CONFIG);
+              return { db: fsMod.getFirestore(app), fs: fsMod };
+            })();
+          }
+          return fbPromise;
+        }
+        var BLOCKED = ["fuck","shit","bitch","cunt","dick","cock","pussy","porn","sex","nude","naked","boob","tits","cum","anal","whore","slut","fag","nigger","nigga","vagina","penis","dildo","horny","hentai","onlyfans","wank","jizz","boner","rape","pedo","incest","blowjob","asshole","twat"];
+        var LEET = {"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","!":"i"};
+        function nameBlocked(name) {
+          var n = String(name).toLowerCase().split("").map(function (ch) { return LEET[ch] || ch; }).join("").replace(/[^a-z]/g, "");
+          return BLOCKED.some(function (w) { return n.indexOf(w) !== -1; });
+        }
+        function escHtml(s) {
+          return String(s).replace(/[&<>"']/g, function (ch) {
+            return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+          });
+        }
+        function boardHTML(rows, myName, myScore) {
+          if (!rows.length) return "<div class='board-note'>No scores yet — be the first on the board!</div>";
+          var marked = false;
+          var html = "<table class='board'><tr><th>#</th><th>Name</th><th class='r'>Score</th></tr>";
+          rows.forEach(function (r, i) {
+            var me = !marked && myName != null && r.name === myName && r.score === myScore;
+            if (me) marked = true;
+            html += "<tr" + (me ? " class='me'" : "") + "><td>" + (i + 1) + "</td><td>" + escHtml(r.name) + "</td><td class='r'>" + r.score + "</td></tr>";
+          });
+          return html + "</table>";
+        }
+        async function fetchBoard() {
+          var fb = await loadFirebase();
+          var q = fb.fs.query(fb.fs.collection(fb.db, "scores"), fb.fs.where("game", "==", "missilecommand"), fb.fs.limit(200));
+          var snap = await fb.fs.getDocs(q);
+          var rows = [];
+          snap.forEach(function (d) {
+            var v = d.data();
+            if (v && v.game === "missilecommand" && typeof v.score === "number" && typeof v.name === "string" && !nameBlocked(v.name)) {
+              rows.push({ name: v.name, score: v.score });
+            }
+          });
+          rows.sort(function (a, b) { return b.score - a.score; });
+          return rows.slice(0, 10);
+        }
+        var submitted = false;
+        var lbNameEl = document.getElementById("lbName");
+        var lbMsgEl = document.getElementById("lbMsg");
+        var lbSubmitEl = document.getElementById("lbSubmit");
+        var lbFormEl = document.getElementById("lbForm");
+        var overBoardEl = document.getElementById("overBoard");
+        var ovScoreEl = document.getElementById("ov-score");
+        try { var savedLbName = localStorage.getItem("qi-lb-name"); if (savedLbName) lbNameEl.value = savedLbName; } catch (e) {}
+        function currentScore() {
+          var n = parseInt(document.getElementById("hud-score").textContent.replace(/[^0-9]/g, ""), 10);
+          return isNaN(n) ? 0 : n;
+        }
+        function resetLbForm() {
+          submitted = false;
+          lbSubmitEl.disabled = false;
+          lbSubmitEl.textContent = "Submit Score";
+          lbMsgEl.textContent = "";
+          lbMsgEl.className = "lb-msg";
+          overBoardEl.innerHTML = "";
+          fetchBoard().then(function (rows) { overBoardEl.innerHTML = boardHTML(rows, null, null); })
+                      .catch(function () { overBoardEl.innerHTML = ""; });
+        }
+        /* show the submit form only while the final score is showing (game over / wave clear) */
+        function syncLbVisibility() {
+          var show = !ovScoreEl.hidden;
+          lbFormEl.hidden = !show;
+          lbMsgEl.hidden = !show;
+          overBoardEl.hidden = !show;
+          if (show && overBoardEl.innerHTML === "" && !submitted) resetLbForm();
+        }
+        new MutationObserver(syncLbVisibility).observe(ovScoreEl, { attributes: true, attributeFilter: ["hidden"] });
+        document.getElementById("lbForm").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          if (submitted) return;
+          var name = lbNameEl.value.trim();
+          var msg = lbMsgEl;
+          if (!name) { msg.textContent = "Type a name first"; msg.className = "lb-msg err"; return; }
+          if (nameBlocked(name)) {
+            msg.textContent = "That name isn't allowed — pick another";
+            msg.className = "lb-msg err"; return;
+          }
+          var score = currentScore();
+          var btn = lbSubmitEl; btn.disabled = true; btn.textContent = "Submitting…";
+          try {
+            try { localStorage.setItem("qi-lb-name", name); } catch (err) {}
+            var fb = await loadFirebase();
+            await fb.fs.addDoc(fb.fs.collection(fb.db, "scores"), {
+              name: name, score: score, game: "missilecommand", ts: fb.fs.serverTimestamp()
+            });
+            submitted = true;
+            msg.textContent = "Score submitted!"; msg.className = "lb-msg ok";
+            btn.textContent = "Submitted ✓";
+            try { overBoardEl.innerHTML = boardHTML(await fetchBoard(), name, score); }
+            catch (err) { overBoardEl.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+          } catch (err) {
+            msg.textContent = "Leaderboard unavailable right now"; msg.className = "lb-msg err";
+            btn.disabled = false; btn.textContent = "Submit Score";
+          }
+        });
+        document.getElementById("lbBtn").addEventListener("click", async function () {
+          var panel = document.getElementById("lbPanel");
+          panel.classList.add("show");
+          var body = document.getElementById("lbPanelBody");
+          body.innerHTML = "<div class='board-note'>Loading…</div>";
+          try { body.innerHTML = boardHTML(await fetchBoard(), null, null); }
+          catch (e) { body.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+        });
+        document.getElementById("lbClose").addEventListener("click", function () { document.getElementById("lbPanel").classList.remove("show"); });
+        document.getElementById("lbPanel").addEventListener("click", function (e) { if (e.target === this) this.classList.remove("show"); });
+
+        /* ================= like button ================= */
+        var likeBusy = false;
+        function likedBefore() {
+          try { return localStorage.getItem("qi-liked-missilecommand") === "1"; } catch (e) { return false; }
+        }
+        function paintLike(count) {
+          var heart = document.querySelector("#likeBtn .heart");
+          heart.textContent = likedBefore() ? "❤️" : "🤍";
+          if (typeof count === "number") document.getElementById("likeCount").textContent = count;
+        }
+        async function loadLike() {
+          paintLike();
+          try {
+            var fb = await loadFirebase();
+            var snap = await fb.fs.getDoc(fb.fs.doc(fb.db, "likes", "missilecommand"));
+            paintLike(snap.exists() ? (snap.data().count || 0) : 0);
+          } catch (e) { document.getElementById("likeCount").textContent = "–"; }
+        }
+        document.getElementById("likeBtn").addEventListener("click", async function () {
+          if (likeBusy) return;
+          likeBusy = true;
+          var was = likedBefore();
+          var delta = was ? -1 : 1;
+          try {
+            var fb = await loadFirebase();
+            var ref = fb.fs.doc(fb.db, "likes", "missilecommand");
+            try {
+              await fb.fs.updateDoc(ref, { count: fb.fs.increment(delta) });
+            } catch (e1) {
+              await fb.fs.setDoc(ref, { count: Math.max(0, delta) }, { merge: true });
+            }
+            var snap = await fb.fs.getDoc(ref);
+            var c = snap.exists() ? (snap.data().count || 0) : 0;
+            try {
+              if (was) localStorage.removeItem("qi-liked-missilecommand");
+              else localStorage.setItem("qi-liked-missilecommand", "1");
+            } catch (e2) {}
+            paintLike(Math.max(0, c));
+          } catch (e) { /* leave the heart as it was */ }
+          likeBusy = false;
+        });
+        loadLike();
+      })();
+    </script>
+  </body>
+</html>
