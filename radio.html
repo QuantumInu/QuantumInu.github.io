@@ -1117,16 +1117,15 @@
           });
         } catch (e) { /* some browsers throw while a new source is loading */ }
       }
-      function msSeekBy(offset) {
-        if (!isFinite(audio.currentTime)) return;
-        var target = audio.currentTime + offset;
-        if (target < 0) target = 0;
-        if (isFinite(audio.duration) && audio.duration > 0 && target > audio.duration) target = audio.duration;
-        try { audio.currentTime = target; } catch (e) { /* ignore */ }
-        msSetPositionState();
-      }
-      if (msSupported) {
-        msSetPlaybackState("none");
+      /* Track skip ONLY. iOS shows the +/-10s seek buttons whenever ANY
+         seek handler (seekbackward, seekforward OR seekto) is registered,
+         even alongside previoustrack/nexttrack — so the seek trio is
+         explicitly set to null, never registered. And because iOS is
+         known to forget the track handlers when a page gets suspended,
+         msBind() re-asserts the whole set on every play and whenever the
+         page becomes visible again. */
+      function msBind() {
+        if (!msSupported) return;
         var msHandlers = {
           play: function () {
             if (state.currentId === -1) { togglePlay(); return; }
@@ -1135,25 +1134,20 @@
           pause: function () { audio.pause(); },
           previoustrack: function () { step(-1); },
           nexttrack: function () { step(1); },
-          /* No seekbackward/seekforward handlers on purpose: offering
-             them makes iOS show +/-10s seek buttons on the lock screen
-             instead of track skip. seekto stays for the scrub bar. */
-          seekto: function (details) {
-            if (!details || typeof details.seekTime !== "number" || !isFinite(details.seekTime)) return;
-            if (details.fastSeek && typeof audio.fastSeek === "function") {
-              try { audio.fastSeek(details.seekTime); } catch (e) { /* ignore */ }
-            } else {
-              var t = details.seekTime;
-              if (t < 0) t = 0;
-              if (isFinite(audio.duration) && audio.duration > 0 && t > audio.duration) t = audio.duration;
-              try { audio.currentTime = t; } catch (e) { /* ignore */ }
-            }
-            msSetPositionState();
-          }
+          seekbackward: null,
+          seekforward: null,
+          seekto: null
         };
         Object.keys(msHandlers).forEach(function (action) {
           try { navigator.mediaSession.setActionHandler(action, msHandlers[action]); }
           catch (e) { /* this browser doesn't know that action — skip it */ }
+        });
+      }
+      if (msSupported) {
+        msSetPlaybackState("none");
+        msBind();
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) msBind();
         });
       }
 
@@ -1352,6 +1346,7 @@
 
       audio.addEventListener("play", function () {
         document.body.classList.add("playing");
+        msBind();
         msSetPlaybackState("playing");
         msSetPositionState();
         playIcon.style.display = "none";
