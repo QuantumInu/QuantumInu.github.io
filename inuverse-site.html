@@ -993,14 +993,25 @@ $('prevBtn').onclick=()=>show(cur-1,true);
    iOS shows by default. Only play/pause/prev/next are registered --
    offering seekbackward/seekforward makes iOS swap the track-skip
    buttons for 10-second seek buttons. */
-if('mediaSession' in navigator){
+function msBind(){
+  if(!('mediaSession' in navigator))return;
   try{
     navigator.mediaSession.setActionHandler('play',()=>$('playBtn').click());
     navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
     navigator.mediaSession.setActionHandler('previoustrack',()=>$('prevBtn').click());
     navigator.mediaSession.setActionHandler('nexttrack',()=>$('nextBtn').click());
+    /* iOS shows the +/-10s seek buttons whenever ANY seek handler is
+       registered, even alongside track skip -- so the seek trio is
+       explicitly nulled, never registered. */
+    navigator.mediaSession.setActionHandler('seekbackward',null);
+    navigator.mediaSession.setActionHandler('seekforward',null);
+    navigator.mediaSession.setActionHandler('seekto',null);
   }catch(e){}
 }
+msBind();
+/* iOS forgets the track handlers when a page is suspended -- re-assert
+   them whenever the page comes back. */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)msBind()});
 function msSync(){
   if(!('mediaSession' in navigator))return;
   const s=queue[cur]; if(!s)return;
@@ -1010,7 +1021,7 @@ function msSync(){
   }catch(e){}
 }
 $('shufBtn').onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle('on',shuf);toast(shuf?'Shuffle on 🔀':'Shuffle off')};
-audio.onplay=()=>{$('playBtn').textContent='⏸';msSync()};
+audio.onplay=()=>{$('playBtn').textContent='⏸';msBind();msSync()};
 audio.onpause=()=>{$('playBtn').textContent='▶';msSync()};
 audio.onended=()=>$('nextBtn').click();
 const fmtT=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)};
