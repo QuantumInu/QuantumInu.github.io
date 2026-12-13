@@ -963,6 +963,7 @@ function show(i,play){
   if(audio.dataset.slug!==s[0]){audio.src=s[5];audio.dataset.slug=s[0]}
   document.querySelectorAll('.srow').forEach(r=>r.classList.toggle('cur',r.dataset.slug===s[0]));
   if(play)audio.play().catch(()=>{});
+  msSync();
 }
 function srow(s){
   const b=document.createElement('button');b.className='srow';b.type='button';b.dataset.slug=s[0];
@@ -988,9 +989,29 @@ function trackCard(x,embedded){
 $('playBtn').onclick=()=>audio.paused?audio.play().catch(()=>{}):audio.pause();
 $('nextBtn').onclick=()=>show(shuf?Math.floor(Math.random()*queue.length):cur+1,true);
 $('prevBtn').onclick=()=>show(cur-1,true);
+/* Lock-screen / headphone controls: track skip, NOT the +/-10s seek
+   iOS shows by default. Only play/pause/prev/next are registered --
+   offering seekbackward/seekforward makes iOS swap the track-skip
+   buttons for 10-second seek buttons. */
+if('mediaSession' in navigator){
+  try{
+    navigator.mediaSession.setActionHandler('play',()=>$('playBtn').click());
+    navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+    navigator.mediaSession.setActionHandler('previoustrack',()=>$('prevBtn').click());
+    navigator.mediaSession.setActionHandler('nexttrack',()=>$('nextBtn').click());
+  }catch(e){}
+}
+function msSync(){
+  if(!('mediaSession' in navigator))return;
+  const s=queue[cur]; if(!s)return;
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({title:s[1],artist:s[2],album:'Quantum Radio',artwork:[{src:new URL(cover(s),location.href).href,sizes:'512x512',type:'image/jpeg'}]});
+    navigator.mediaSession.playbackState=audio.paused?'paused':'playing';
+  }catch(e){}
+}
 $('shufBtn').onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle('on',shuf);toast(shuf?'Shuffle on 🔀':'Shuffle off')};
-audio.onplay=()=>$('playBtn').textContent='⏸';
-audio.onpause=()=>$('playBtn').textContent='▶';
+audio.onplay=()=>{$('playBtn').textContent='⏸';msSync()};
+audio.onpause=()=>{$('playBtn').textContent='▶';msSync()};
 audio.onended=()=>$('nextBtn').click();
 const fmtT=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)};
 audio.ontimeupdate=()=>{$('curT').textContent=fmtT(audio.currentTime);if(!seeking&&audio.duration){$('seek').value=audio.currentTime/audio.duration*1000;paintSeek()}};
