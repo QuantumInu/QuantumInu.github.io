@@ -937,6 +937,7 @@ document.querySelectorAll('[data-open]').forEach(b=>b.dataset.label=b.textConten
 
 /* ---- RADIO ---- */
 const audio=$('audio'); let artist='Phat Boi J', queue=[], cur=0, shuf=false, seeking=false;
+let audioWantPlay=false;
 const paintSeek=()=>$('seek').style.setProperty('--p',($('seek').value/10)+'%');
 $('songBadge').textContent=SONGS.length+' TRACKS';
 const cover=s=>'assets/music/'+s[0]+'.jpg';
@@ -947,7 +948,7 @@ function show(i,play){
   $('durT').textContent=s[4]; $('curT').textContent='0:00'; $('seek').value=0; paintSeek();
   if(audio.dataset.slug!==s[0]){audio.src=s[5];audio.dataset.slug=s[0]}
   document.querySelectorAll('.srow').forEach(r=>r.classList.toggle('cur',r.dataset.slug===s[0]));
-  if(play)audio.play().catch(()=>{});
+  if(play){audioWantPlay=true;audio.play().catch(()=>{})}
   msSync();
 }
 function srow(s){
@@ -971,7 +972,7 @@ function trackCard(x,embedded){
     if(audio.dataset.slug===x[0]&&!audio.paused){audio.pause()}else show(i,true) };
   return d;
 }
-$('playBtn').onclick=()=>audio.paused?audio.play().catch(()=>{}):audio.pause();
+$('playBtn').onclick=()=>{if(audio.paused){audioWantPlay=true;audio.play().catch(()=>{})}else audio.pause()};
 $('nextBtn').onclick=()=>show(shuf?Math.floor(Math.random()*queue.length):cur+1,true);
 /* Spotify rule (Jonathan 2026-12-13): Back after the first 3 seconds
    restarts the current song; Back inside the first 3 seconds goes to
@@ -1010,12 +1011,29 @@ function msSync(){
   }catch(e){}
 }
 $('shufBtn').onclick=e=>{shuf=!shuf;e.currentTarget.classList.toggle('on',shuf);toast(shuf?'Shuffle on 🔀':'Shuffle off')};
-audio.onplay=()=>{$('playBtn').textContent='⏸';msBind();msSync()};
-audio.onpause=()=>{$('playBtn').textContent='▶';msSync()};
+audio.onplay=()=>{audioWantPlay=true;$('playBtn').textContent='⏸';msBind();msSync()};
+audio.onpause=()=>{audioWantPlay=false;$('playBtn').textContent='▶';msSync()};
 audio.onended=()=>$('nextBtn').click();
 const fmtT=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)};
 audio.ontimeupdate=()=>{$('curT').textContent=fmtT(audio.currentTime);if(!seeking&&audio.duration){$('seek').value=audio.currentTime/audio.duration*1000;paintSeek()}};
 audio.onloadedmetadata=()=>$('durT').textContent=fmtT(audio.duration);
+/* CDN fallback (2026-12-16): jsDelivr sometimes refuses an uncached
+   MP3 from this repo with a cached 403 ("package size exceeded"), so a
+   song can sit unplayable while its file is fine. The same file always
+   serves from raw.githubusercontent.com -- on a load error, swap this
+   track's URL to the raw host and resume where it left off. The swap
+   itself is the once-only guard: after it, the src is no longer a
+   jsDelivr URL, so a second error leaves the track alone. */
+audio.addEventListener('error',()=>{
+  const u=audio.getAttribute('src')||'';
+  const pre='https://cdn.jsdelivr.net/gh/QuantumInu/QuantumInu.github.io@main/';
+  if(u.indexOf(pre)!==0)return;
+  const pos=audio.currentTime||0, want=audioWantPlay;
+  audio.src='https://raw.githubusercontent.com/QuantumInu/QuantumInu.github.io/main/'+u.slice(pre.length);
+  if(pos>0.5){const rs=()=>{try{audio.currentTime=pos}catch(e){} audio.removeEventListener('loadedmetadata',rs)};audio.addEventListener('loadedmetadata',rs)}
+  audio.load();
+  if(want)audio.play().catch(()=>{});
+});
 $('seek').oninput=e=>{seeking=true;paintSeek();if(audio.duration){audio.currentTime=e.target.value/1000*audio.duration;$('curT').textContent=fmtT(audio.currentTime)}};
 $('seek').onchange=()=>seeking=false;
 function paintTabs(){
