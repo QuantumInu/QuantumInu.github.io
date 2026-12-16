@@ -2103,6 +2103,13 @@ jukeAudio.addEventListener("ended", () => { /* the natural end of the song I am 
   if (jukeAudio.dataset.k !== st.idx + "@" + st.ts) return; /* the element was playing another room family's song — not mine to advance */
   jukeAdvance(fam, st.ts);
 });
+jukeAudio.addEventListener("error", () => { /* CDN fallback (2026-12-16): jsDelivr sometimes refuses an uncached MP3 from this repo with a cached 403 ("package size exceeded"), leaving a picked song silent while its file is fine. The same file always serves from raw.githubusercontent.com, which answers with Access-Control-Allow-Origin: * (verified live), so the CORS gain stage keeps working — swap this pick's URL to the raw host once; the onloadedmetadata syncJuke assigned for the pick then seeks and plays as usual. The swap is the once-only guard: after it the src is no longer a jsDelivr URL, so a second error leaves the track alone */
+  const u = jukeAudio.getAttribute("src") || "";
+  const pre = "https://cdn.jsdelivr.net/gh/QuantumInu/QuantumInu.github.io@main/";
+  if (u.indexOf(pre) !== 0) return;
+  jukeAudio.src = "https://raw.githubusercontent.com/QuantumInu/QuantumInu.github.io/main/" + u.slice(pre.length);
+  try { jukeAudio.load(); } catch (e) {}
+});
 let jukeSessionChecked = false;
 function jukeSessionStart() { /* the entry default + the reset, decided by ONE read at the door: if no other real player is freshly online, every earlier session is dead — all three jukebox states start over on a RANDOM Phat Boi J song (his revision 2026-11-07 — random, not the latest), whatever was saved (a leftover pick, another artist, even a stop). If a live session is running, its music is left exactly as its players have it */
   if (jukeSessionChecked || !db) return;
@@ -3395,7 +3402,7 @@ document.head.appendChild(updAlertStyle);
 document.body.appendChild(updAlertBtn);
 updAlertBtn.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("cb", Date.now() + ""); location.replace(u.toString()); });
 /* the build stamp: "x-" + the md5 of this page file, stamped in by the publisher at publish time; blank before the first stamp means "unstamped" */
-const HUB_BUILD = "x-d219e82c48";
+const HUB_BUILD = "x-0daba53f59";
 /* the panel (Jonathan 2026-11-08): the Menu row opens it; the activate control and the online version list live inside */
 let updPanelOpen = false;
 function closeUpdPanel() { updPanelOpen = false; const el = $("updpanel"); if (el) el.style.display = "none"; }
