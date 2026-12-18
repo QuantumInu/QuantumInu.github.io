@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>QI Burger Time</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9eff7;
+        --bg-deep: #d7e3f2;
+        --panel: #ffffff;
+        --panel-edge: #c3d2e6;
+        --ink: #16233c;
+        --ink-soft: #4c5f7d;
+        --accent: #e8490f;
+        --accent-dark: #c23a08;
+        --amber: #f5a623;
+        --good: #1d9e57;
+        --bad: #d92b2b;
+        --bar-track: #d5deeb;
+        --btn: #ffffff;
+        --btn-edge: #b9c9de;
+        --shadow: 0 10px 24px rgba(22, 35, 60, .14);
+        --counter: #fdf6ec;
+        --counter-edge: #e5cf9f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1030;
+          --bg-deep: #070a22;
+          --panel: #171d47;
+          --panel-edge: #2c3870;
+          --ink: #eef1ff;
+          --ink-soft: #a7b2d8;
+          --accent: #ff6a2b;
+          --accent-dark: #e8490f;
+          --amber: #ffb340;
+          --good: #2fce74;
+          --bad: #ff5252;
+          --bar-track: #262f5e;
+          --btn: #1e2653;
+          --btn-edge: #39468a;
+          --shadow: 0 10px 24px rgba(0, 0, 0, .45);
+          --counter: #12173c;
+          --counter-edge: #2c3870;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        font-family: "Nunito", system-ui, -apple-system, sans-serif;
+        background:
+          radial-gradient(1100px 500px at 85% -10%, rgba(88, 101, 242, .20), transparent 60%),
+          radial-gradient(900px 480px at -10% 110%, rgba(245, 166, 35, .14), transparent 60%),
+          linear-gradient(180deg, var(--bg), var(--bg-deep));
+        color: var(--ink);
+        min-height: 100vh;
+      }
+      .wrap { max-width: 560px; margin: 0 auto; padding: 52px 14px 8px; }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap;
+      }
+      .hud .stat {
+        flex: 1 1 0; min-width: 76px;
+        background: var(--panel); border: 2px solid var(--panel-edge);
+        border-radius: 14px; padding: 6px 10px 4px; text-align: center;
+        box-shadow: var(--shadow);
+      }
+      .hud .stat .k { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+      .hud .stat .v { font-family: "Baloo 2", "Nunito", sans-serif; font-size: 24px; font-weight: 800; line-height: 1.1; }
+      .hud .stat.stars { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .stars-row { display: flex; gap: 3px; padding-top: 2px; }
+      .stars-row svg { width: 22px; height: 22px; }
+      .stars-row .off { opacity: .22; filter: grayscale(1); }
+
+      /* ---------- Customer + ticket ---------- */
+      .counter-zone {
+        margin-top: 12px;
+        background: var(--counter); border: 2px solid var(--counter-edge);
+        border-radius: 20px; box-shadow: var(--shadow);
+        padding: 12px 12px 10px;
+      }
+      .cust-row { display: flex; gap: 12px; align-items: flex-start; }
+      .cust-photo {
+        flex: 0 0 auto; width: 118px; text-align: center;
+      }
+      .cust-photo img {
+        width: 118px; height: auto; display: block; border-radius: 12px;
+        filter: drop-shadow(0 6px 8px rgba(20, 20, 50, .25));
+      }
+      .cust-photo .cname {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 17px; margin-top: 2px;
+      }
+      .cust-photo.bounce img { animation: bounce .45s ease; }
+      .cust-photo.angry img { animation: shake .4s ease; }
+      @keyframes bounce { 0%{transform:translateY(0)} 35%{transform:translateY(-12px)} 70%{transform:translateY(2px)} 100%{transform:translateY(0)} }
+      @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(4px)} }
+
+      .ticket {
+        flex: 1 1 auto; min-width: 0;
+        background: var(--panel); border: 2px dashed var(--panel-edge);
+        border-radius: 14px; padding: 8px 10px 10px; position: relative;
+      }
+      .ticket::before {
+        content: ""; position: absolute; left: -11px; top: 44px;
+        border: 6px solid transparent; border-right: 6px solid var(--panel-edge); border-left: 0;
+      }
+      .ticket h3 {
+        margin: 0 0 2px; font-family: "Baloo 2", sans-serif; font-size: 15px; font-weight: 800;
+        letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
+        display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      }
+      .ticket h3 .tno { color: var(--accent); }
+      .ticket-stack { display: flex; flex-direction: column-reverse; align-items: center; padding: 6px 0 2px; min-height: 30px; }
+      .ticket-stack .tlayer { width: 92px; height: 11px; position: relative; flex: 0 0 auto; transition: opacity .15s ease, filter .15s ease; }
+      .ticket-stack .tlayer svg { display: block; width: 100%; height: auto; position: absolute; left: 0; bottom: 0; }
+      .ticket-stack .tlayer.done { opacity: .28; filter: grayscale(.7); }
+      .ticket-stack .tlayer.wrong { outline: 2px solid var(--bad); border-radius: 6px; }
+      .ticket-note { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); text-align: center; min-height: 16px; }
+
+      .patience { margin-top: 10px; }
+      .patience .plabel { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 4px; }
+      .pbar { height: 14px; border-radius: 99px; background: var(--bar-track); overflow: hidden; border: 1px solid var(--panel-edge); }
+      .pfill { height: 100%; width: 100%; border-radius: 99px; background: var(--good); transition: width .12s linear, background-color .3s ease; }
+      .pfill.mid { background: var(--amber); }
+      .pfill.low { background: var(--bad); }
+
+      /* ---------- Build zone ---------- */
+      .build-zone {
+        margin-top: 12px; background: var(--panel); border: 2px solid var(--panel-edge);
+        border-radius: 20px; box-shadow: var(--shadow); padding: 10px 12px 12px;
+      }
+      .build-zone h3 {
+        margin: 0; font-family: "Baloo 2", sans-serif; font-size: 15px; font-weight: 800;
+        letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
+        display: flex; justify-content: space-between; align-items: baseline;
+      }
+      .build-zone h3 .combo { color: var(--accent); text-transform: none; letter-spacing: 0; font-size: 16px; }
+      .stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 218px; padding-top: 8px; }
+      .stack { display: flex; flex-direction: column-reverse; align-items: center; z-index: 2; }
+      .layer { width: min(240px, 62vw); height: 26px; position: relative; flex: 0 0 auto; animation: drop .18s ease; }
+      .layer svg { display: block; width: 100%; height: auto; position: absolute; left: 0; bottom: 0; }
+      @keyframes drop { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      .plate { width: min(280px, 72vw); margin-top: -4px; z-index: 1; }
+      .plate svg { display: block; width: 100%; height: auto; }
+      .empty-note { color: var(--ink-soft); font-weight: 700; font-size: 14px; padding: 26px 0 8px; text-align: center; }
+      .float-score {
+        position: absolute; left: 50%; top: 26px; transform: translateX(-50%);
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 30px; color: var(--good);
+        pointer-events: none; opacity: 0; z-index: 5; white-space: nowrap;
+      }
+      .float-score.show { animation: floatUp 1.1s ease forwards; }
+      @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 10px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -42px); } }
+
+      .actions { display: flex; gap: 8px; margin-top: 10px; }
+      .actions button {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; cursor: pointer;
+        border-radius: 14px; border: 2px solid var(--btn-edge); background: var(--btn); color: var(--ink);
+        min-height: 52px; font-size: 17px; padding: 8px 10px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      }
+      .actions button svg { width: 20px; height: 20px; flex: 0 0 auto; }
+      .actions button:active { transform: translateY(1px); }
+      .actions .serve {
+        flex: 1 1 auto; background: var(--accent); border-color: var(--accent-dark); color: #fff; font-size: 20px;
+        box-shadow: 0 6px 0 var(--accent-dark);
+      }
+      .actions .serve:active { box-shadow: 0 2px 0 var(--accent-dark); }
+      .actions .minor { flex: 0 0 auto; }
+
+      /* ---------- Ingredient buttons ---------- */
+      .ing-grid {
+        margin-top: 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+      }
+      .ing {
+        background: var(--btn); border: 2px solid var(--btn-edge); border-radius: 14px;
+        padding: 7px 2px 5px; cursor: pointer; min-height: 74px;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+        font-family: "Nunito", sans-serif; font-weight: 800; font-size: 12px; color: var(--ink);
+        box-shadow: 0 3px 0 var(--btn-edge);
+      }
+      .ing:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge); }
+      .ing .ing-art { height: 30px; display: flex; align-items: flex-end; justify-content: center; }
+      .ing .ing-art svg { width: 52px; height: auto; display: block; }
+      .ing.locked { opacity: .38; filter: grayscale(.8); pointer-events: none; }
+      .ing .locktag { font-size: 10px; color: var(--ink-soft); font-weight: 800; }
+      @media (max-width: 400px) {
+        .ing .ing-art svg { width: 44px; }
+        .ing { font-size: 11px; min-height: 68px; }
+        .cust-photo, .cust-photo img { width: 96px; }
+        .cust-photo img { height: auto; }
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay {
+        position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+        background: rgba(7, 10, 30, .62); padding: 18px;
+      }
+      .overlay[hidden] { display: none; }
+      .card {
+        background: var(--panel); color: var(--ink); border: 2px solid var(--panel-edge);
+        border-radius: 22px; box-shadow: var(--shadow); max-width: 430px; width: 100%;
+        padding: 22px 22px 18px; text-align: center; max-height: calc(100vh - 36px); overflow-y: auto;
+      }
+      .card img.mascot { width: 128px; height: auto; border-radius: 14px; }
+      .card h1 { font-family: "Baloo 2", sans-serif; font-size: 34px; font-weight: 800; margin: 4px 0 2px; line-height: 1.05; }
+      .card h1 .accent { color: var(--accent); }
+      .card p { margin: 8px 0; font-size: 15.5px; font-weight: 600; color: var(--ink-soft); line-height: 1.45; }
+      .card p strong { color: var(--ink); }
+      .howto { text-align: left; margin: 12px auto 4px; max-width: 340px; font-size: 15px; font-weight: 700; line-height: 1.5; }
+      .howto li { margin-bottom: 5px; }
+      .big-btn {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 21px; cursor: pointer;
+        background: var(--accent); color: #fff; border: 2px solid var(--accent-dark);
+        border-radius: 16px; padding: 12px 26px; min-height: 56px; margin-top: 14px;
+        box-shadow: 0 6px 0 var(--accent-dark); width: 100%;
+      }
+      .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-dark); }
+      .final-stats { display: flex; gap: 8px; margin-top: 12px; }
+      .final-stats .fs { flex: 1; background: var(--counter); border: 2px solid var(--counter-edge); border-radius: 14px; padding: 8px 4px; }
+      .final-stats .fs .k { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-soft); }
+      .final-stats .fs .v { font-family: "Baloo 2", sans-serif; font-size: 24px; font-weight: 800; }
+      .toast {
+        position: fixed; left: 50%; top: 16px; transform: translate(-50%, -80px); z-index: 50;
+        background: var(--ink); color: var(--bg); font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: 17px; padding: 10px 20px; border-radius: 99px; box-shadow: var(--shadow);
+        transition: transform .3s ease; pointer-events: none; max-width: calc(100vw - 32px); text-align: center;
+      }
+      .toast.show { transform: translate(-50%, 0); }
+      .keys-hint { margin-top: 10px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+      @media (prefers-reduced-motion: reduce) {
+        .layer, .float-score.show, .cust-photo.bounce img, .cust-photo.angry img { animation: none; }
+        .toast { transition: none; }
+      }
+    
+      /* ---- leaderboard + like (site integration, same as the other game pages) ---- */
+      #likeBtn { display: inline-flex; gap: 6px; align-items: center; }
+      #likeBtn .heart { font-size: 17px; }
+      .site-bar { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+      .site-bar button { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16px; cursor: pointer;
+        color: var(--ink); background: var(--btn); border: 2px solid var(--btn-edge); border-radius: 12px;
+        min-height: 40px; padding: 6px 14px; box-shadow: 0 3px 0 var(--btn-edge); }
+      .site-bar button:active { transform: translateY(1px); }
+      .lb-form { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; width: 100%; margin-top: 10px; }
+      .lb-form input { font: inherit; font-size: 15px; color: var(--ink); background: var(--panel);
+        border: 1px solid var(--panel-edge); border-radius: 999px; padding: 8px 16px; width: 210px; max-width: 72vw; text-align: center; }
+      .lb-form input::placeholder { color: var(--ink-soft); }
+      .lb-form input:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+      .lb-form button { border: none; border-radius: 999px; background: var(--accent); color: #fff;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1rem; padding: 8px 22px; min-height: 2.5rem; cursor: pointer; }
+      .lb-msg { min-height: 20px; font-size: 14px; color: var(--amber); font-weight: 700; text-align: center; }
+      .lb-msg.err { color: var(--bad); } .lb-msg.ok { color: var(--good); }
+      #overBoard { width: 100%; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+      table.board { width: 100%; max-width: 340px; margin: 4px auto 0; border-collapse: collapse; font-size: 14.5px;
+        color: var(--ink); background: var(--counter); border: 1px solid var(--counter-edge); border-radius: 12px; }
+      table.board th { text-align: left; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; padding: 7px 10px; }
+      table.board th.r, table.board td.r { text-align: right; }
+      table.board td { padding: 6px 10px; border-top: 1px solid var(--panel-edge); font-weight: 700; text-align: left; }
+      table.board tr.me td { color: var(--accent); background: rgba(245,166,35,.16); }
+      .board-note { text-align: center; font-size: 14px; opacity: .85; padding: 8px 4px; color: var(--ink-soft); }
+      #lbPanel { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+        background: rgba(4,2,12,.82); z-index: 60; padding: 16px; }
+      #lbPanel.show { display: flex; }
+      .lb-card { background: #120a33; border: 1px solid rgba(255,255,255,.2); border-radius: 16px; padding: 22px 18px;
+        width: 100%; max-width: 380px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; align-items: center;
+        box-shadow: 0 12px 40px rgba(0,0,0,.6); font-family: "Nunito", system-ui, sans-serif; }
+      .lb-card .lb-title { font-family: "Baloo 2", sans-serif; font-size: 20px; font-weight: 800; color: #ffd23f; }
+      .lb-card table.board { max-width: none; color: #efeaff; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
+      .lb-card table.board td { border-top-color: rgba(255,255,255,.09); }
+      .lb-card table.board tr.me td { color: #ffd23f; background: rgba(245,197,66,.1); }
+      .lb-card .board-note { color: #efeaff; }
+      #lbClose { border: none; border-radius: 999px; background: var(--accent); color: #fff; cursor: pointer;
+        font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 1rem; padding: 8px 26px; min-height: 2.5rem; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="hud" aria-label="Game status">
+        <div class="stat"><div class="k">Score</div><div class="v" id="hud-score">0</div></div>
+        <div class="stat"><div class="k">Shift</div><div class="v" id="hud-level">1</div></div>
+        <div class="stat"><div class="k">Served</div><div class="v" id="hud-served">0</div></div>
+        <div class="stat stars"><div class="k">Stars</div><div class="stars-row" id="hud-stars"></div></div>
+      </div>
+
+      <div class="site-bar">
+        <button id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
+        <button id="likeBtn" type="button" aria-label="Like this game"><span class="heart">🤍</span><span id="likeCount">–</span></button>
+      </div>
+
+      <section class="counter-zone" aria-label="Customer">
+        <div class="cust-row">
+          <div class="cust-photo" id="cust-photo">
+            <img id="cust-img" src="../assets/games/burger/cust-qi.webp" alt="Sticker customer waiting at the counter" />
+            <div class="cname" id="cust-name">QI</div>
+          </div>
+          <div class="ticket" aria-label="Current order">
+            <h3><span>Order up!</span><span class="tno" id="ticket-no">#1</span></h3>
+            <div class="ticket-stack" id="ticket-stack"></div>
+            <div class="ticket-note" id="ticket-note">Match this stack, bottom to top.</div>
+          </div>
+        </div>
+        <div class="patience">
+          <div class="plabel"><span>Patience</span><span id="pat-text"></span></div>
+          <div class="pbar"><div class="pfill" id="pfill"></div></div>
+        </div>
+      </section>
+
+      <section class="build-zone" aria-label="Your burger">
+        <h3><span>On the grill</span><span class="combo" id="combo-label"></span></h3>
+        <div class="stage" id="stage">
+          <div class="float-score" id="float-score"></div>
+          <div class="stack" id="stack"></div>
+          <div class="plate" aria-hidden="true">
+            <svg viewBox="0 0 300 30"><ellipse cx="150" cy="16" rx="142" ry="11" fill="#aebdd2"/><ellipse cx="150" cy="13" rx="128" ry="9" fill="#dfe8f4"/><ellipse cx="150" cy="12" rx="96" ry="6.5" fill="#c6d4e8"/></svg>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="minor" id="btn-undo" aria-label="Remove top layer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            Undo
+          </button>
+          <button type="button" class="minor" id="btn-clear" aria-label="Clear the plate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            Clear
+          </button>
+          <button type="button" class="serve" id="btn-serve">Serve it!</button>
+        </div>
+      </section>
+
+      <div class="ing-grid" id="ing-grid" aria-label="Ingredients"></div>
+      <p class="keys-hint">Tap ingredients to stack the burger in order — bottom bun first, top bun last. Keys 1–0 work too, Enter serves.</p>
+    </main>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <div class="overlay" id="start-overlay">
+      <div class="card">
+        <img class="mascot" src="../assets/games/burger/cust-qi.webp" alt="QI, the cosmic pup from the sticker pack" />
+        <h1>QI <span class="accent">Burger</span> Time</h1>
+        <p>The sticker crew is hungry. Every customer pops their order up on the ticket — <strong>build the exact same burger, layer for layer</strong>, and serve it before their patience runs out.</p>
+        <ul class="howto">
+          <li>Stack from the <strong>bottom bun</strong> up to the <strong>top bun</strong>, in the ticket's order.</li>
+          <li>Fast serves earn <strong>tips</strong> and build your <strong>combo</strong>.</li>
+          <li>A wrong serve or a walk-out costs patience — <strong>lose 3 stars and the shift is over</strong>.</li>
+          <li>Every burger always has at least one <strong>patty</strong>, and all 10 ingredients are on the grill from the very first order.</li>
+          <li>Every 5 burgers served, the shift levels up with bigger orders — and every new customer has a little less patience than the last, all shift long.</li>
+        </ul>
+        <button type="button" class="big-btn" id="btn-start">Start the shift</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="over-overlay" hidden>
+      <div class="card">
+        <img class="mascot" src="../assets/games/burger/cust-sleepy.webp" alt="Sleepy, the cosmic pup from the sticker pack, curled up asleep" />
+        <h1>Shift <span class="accent">over!</span></h1>
+        <p id="over-line">Three customers walked out hungry. The grill is closed… for now.</p>
+        <div class="final-stats">
+          <div class="fs"><div class="k">Score</div><div class="v" id="final-score">0</div></div>
+          <div class="fs"><div class="k">Served</div><div class="v" id="final-served">0</div></div>
+          <div class="fs"><div class="k">Shift</div><div class="v" id="final-level">1</div></div>
+        </div>
+        <form class="lb-form" id="lbForm">
+          <input id="lbName" type="text" maxlength="16" placeholder="Name for the leaderboard" autocomplete="off">
+          <button id="lbSubmit" type="submit">Submit Score</button>
+        </form>
+        <div class="lb-msg" id="lbMsg"></div>
+        <div id="overBoard"></div>
+        <button type="button" class="big-btn" id="btn-again">Work another shift</button>
+      </div>
+    </div>
+
+    <div id="lbPanel">
+      <div class="lb-card">
+        <div class="lb-title">🏆 QI Burger Time Leaderboard</div>
+        <div id="lbPanelBody"><div class="board-note">Loading…</div></div>
+        <button id="lbClose" type="button">Close</button>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* ================= Ingredient art (inline SVG, drawn in code) ================= */
+      function svgWrap(inner, h) {
+        return '<svg viewBox="0 0 200 ' + h + '" aria-hidden="true">' + inner + '</svg>';
+      }
+      var ING = {
+        "bun-bottom": { name: "Bottom Bun", key: "6", unlock: 1, art: function () {
+          return svgWrap('<path d="M18 6 h164 v6 c0 12 -14 20 -30 22 H48 C32 32 18 24 18 12 Z" fill="#e8a34f"/><path d="M18 6 h164 v5 H18 Z" fill="#f6c177"/>', 40);
+        }},
+        "patty": { name: "Patty", key: "2", unlock: 1, art: function () {
+          return svgWrap('<path d="M20 7 h160 q13 0 13 13 v5 q0 13 -13 13 H20 q-13 0 -13 -13 v-5 q0 -13 13 -13 Z" fill="#7a3f21"/><path d="M20 7 h160 q13 0 13 13 v1 H7 v-1 q0 -13 13 -13 Z" fill="#8a4d29"/><path d="M30 24 q12 -5 24 0 M70 21 q12 -5 24 0 M112 24 q12 -5 24 0 M150 21 q12 -5 22 0" stroke="#5d2d15" stroke-width="3.2" fill="none" stroke-linecap="round"/>', 44);
+        }},
+        "cheese": { name: "Cheese", key: "3", unlock: 1, art: function () {
+          return svgWrap('<path d="M22 8 h156 l-8 14 q-14 3 -22 -4 l-4 12 q-12 4 -20 -6 l-10 8 q-14 2 -22 -7 l-8 9 q-13 1 -20 -8 l-16 4 q-12 -2 -16 -12 l-10 -4 Z" fill="#f7a91c"/><path d="M22 8 h156 l-3 6 H28 Z" fill="#ffc94d"/>', 38);
+        }},
+        "lettuce": { name: "Lettuce", key: "4", unlock: 1, art: function () {
+          return svgWrap('<path d="M10 16 q10 -12 22 -4 q8 -10 20 -5 q10 -9 22 -3 q10 -8 22 -2 q10 -7 22 -1 q12 -6 22 2 q12 -5 22 4 q12 -2 18 8 q-2 8 -14 8 H26 q-14 0 -16 -7 Z" fill="#57b83c"/><path d="M14 20 q30 6 86 4 q56 2 86 -4" stroke="#3f9429" stroke-width="3" fill="none" stroke-linecap="round"/>', 32);
+        }},
+        "tomato": { name: "Tomato", key: "5", unlock: 1, art: function () {
+          return svgWrap('<rect x="16" y="8" width="76" height="18" rx="9" fill="#e23a2e"/><rect x="108" y="8" width="76" height="18" rx="9" fill="#e23a2e"/><rect x="24" y="12" width="60" height="10" rx="5" fill="#f2604f"/><rect x="116" y="12" width="60" height="10" rx="5" fill="#f2604f"/><circle cx="42" cy="17" r="2.4" fill="#ffb3a3"/><circle cx="66" cy="17" r="2.4" fill="#ffb3a3"/><circle cx="134" cy="17" r="2.4" fill="#ffb3a3"/><circle cx="158" cy="17" r="2.4" fill="#ffb3a3"/>', 34);
+        }},
+        "onion": { name: "Onion", key: "7", unlock: 1, art: function () {
+          return svgWrap('<g fill="none" stroke="#e9dcf5" stroke-width="5"><circle cx="52" cy="17" r="11"/><circle cx="100" cy="17" r="11"/><circle cx="148" cy="17" r="11"/></g><g fill="none" stroke="#b794d9" stroke-width="2"><circle cx="52" cy="17" r="6"/><circle cx="100" cy="17" r="6"/><circle cx="148" cy="17" r="6"/></g>', 34);
+        }},
+        "pickle": { name: "Pickles", key: "8", unlock: 1, art: function () {
+          return svgWrap('<g fill="#3e8f2f" stroke="#2c6b21" stroke-width="2"><ellipse cx="46" cy="15" rx="24" ry="9"/><ellipse cx="100" cy="15" rx="24" ry="9"/><ellipse cx="154" cy="15" rx="24" ry="9"/></g><g fill="#7cc464"><circle cx="38" cy="13" r="2"/><circle cx="52" cy="17" r="2"/><circle cx="94" cy="12" r="2"/><circle cx="108" cy="17" r="2"/><circle cx="146" cy="13" r="2"/><circle cx="160" cy="17" r="2"/></g>', 30);
+        }},
+        "bacon": { name: "Bacon", key: "9", unlock: 1, art: function () {
+          return svgWrap('<path d="M14 12 q14 -8 28 0 q14 8 28 0 q14 -8 28 0 q14 8 28 0 q14 -8 28 0 q14 8 28 0 v9 q-14 8 -28 0 q-14 -8 -28 0 q-14 8 -28 0 q-14 -8 -28 0 q-14 8 -28 0 q-14 -8 -28 0 Z" fill="#b03324"/><path d="M14 17 q14 -8 28 0 q14 8 28 0 q14 -8 28 0 q14 8 28 0 q14 -8 28 0 q14 8 28 0" stroke="#e88a76" stroke-width="3.4" fill="none"/>', 32);
+        }},
+        "egg": { name: "Fried Egg", key: "0", unlock: 1, art: function () {
+          return svgWrap('<path d="M30 8 q30 -6 60 0 q40 -6 70 2 q22 4 16 12 q4 10 -22 11 H50 q-28 -1 -26 -11 q-6 -9 6 -14 Z" fill="#fdfdf8" stroke="#e3e3d8" stroke-width="2"/><circle cx="100" cy="17" r="10" fill="#ffb703"/><circle cx="96" cy="13" r="3.4" fill="#ffd34d"/>', 38);
+        }},
+        "bun-top": { name: "Top Bun", key: "1", unlock: 1, art: function () {
+          return svgWrap('<path d="M16 38 C16 14 52 4 100 4 C148 4 184 14 184 38 C184 43 178 44 168 44 H32 C22 44 16 43 16 38 Z" fill="#f0aa54"/><path d="M30 30 C40 14 66 8 100 8 C134 8 160 14 170 30 C140 20 60 20 30 30 Z" fill="#f8c37c" opacity=".65"/><g fill="#fdeecb"><ellipse cx="66" cy="18" rx="5" ry="2.8" transform="rotate(-18 66 18)"/><ellipse cx="100" cy="13" rx="5" ry="2.8"/><ellipse cx="134" cy="18" rx="5" ry="2.8" transform="rotate(18 134 18)"/><ellipse cx="84" cy="25" rx="5" ry="2.8" transform="rotate(10 84 25)"/><ellipse cx="118" cy="25" rx="5" ry="2.8" transform="rotate(-10 118 25)"/></g>', 46);
+        }}
+      };
+      var ING_ORDER = ["bun-top", "patty", "cheese", "lettuce", "tomato", "bun-bottom", "onion", "pickle", "bacon", "egg"];
+      var ALL_MIDDLES = ["patty", "cheese", "lettuce", "tomato", "onion", "pickle", "bacon", "egg"];
+      var MIDDLES_BY_LEVEL = {
+        1: ALL_MIDDLES,
+        2: ALL_MIDDLES,
+        3: ALL_MIDDLES
+      };
+      var CUSTOMERS = [
+        { name: "QI", img: "../assets/games/burger/cust-qi.webp", alt: "QI sticker customer — the classic cosmic pup from the sticker pack" },
+        { name: "Donut", img: "../assets/games/burger/cust-donut.webp", alt: "Donut sticker customer — cosmic pup holding a pink donut" },
+        { name: "Rocket", img: "../assets/games/burger/cust-rocket.webp", alt: "Rocket sticker customer — cosmic pup riding a rocket" },
+        { name: "Ghost", img: "../assets/games/burger/cust-ghost.webp", alt: "Ghost sticker customer — cosmic pup in a ghost costume" },
+        { name: "Sleepy", img: "../assets/games/burger/cust-sleepy.webp", alt: "Sleepy sticker customer — cosmic pup curled up asleep" },
+        { name: "Pumpkin", img: "../assets/games/burger/cust-pumpkin.webp", alt: "Pumpkin sticker customer — cosmic pup holding a pumpkin" },
+        { name: "Mech", img: "../assets/games/burger/cust-mech.webp", alt: "Mech sticker customer — cosmic pup in a mech suit" },
+        { name: "Duckie", img: "../assets/games/burger/cust-duck.webp", alt: "Duckie sticker customer — cosmic pup with a rubber duck" }
+      ];
+      var GREETINGS = ["One burger, just like the ticket!", "Make it exactly like the picture!", "I'm starving — ticket's up!", "Build it layer by layer!", "That's my order — don't mess it up!"];
+      var THANKS = ["Perfect! Just like the ticket!", "That's the one! Delicious!", "Nailed it! Five stars!", "Exactly what I ordered!"];
+      var ANGRY = ["That's not my burger!", "Too slow! I'm outta here!", "Wrong! Read the ticket!"];
+    </script>
+    <script>
+      "use strict";
+      /* ================= Game state ================= */
+      var $ = function (id) { return document.getElementById(id); };
+      var els = {
+        score: $("hud-score"), level: $("hud-level"), served: $("hud-served"), stars: $("hud-stars"),
+        custPhoto: $("cust-photo"), custImg: $("cust-img"), custName: $("cust-name"),
+        ticketNo: $("ticket-no"), ticketStack: $("ticket-stack"), ticketNote: $("ticket-note"),
+        pfill: $("pfill"), patText: $("pat-text"),
+        stack: $("stack"), stage: $("stage"), floatScore: $("float-score"), comboLabel: $("combo-label"),
+        grid: $("ing-grid"), toast: $("toast"),
+        startOverlay: $("start-overlay"), overOverlay: $("over-overlay")
+      };
+      var STAR_ON = '<svg viewBox="0 0 24 24" fill="#f5a623" stroke="#c47b08" stroke-width="1.4"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9Z"/></svg>';
+      var STAR_OFF = '<span class="off">' + STAR_ON + '</span>';
+
+      var S = null;         // run state
+      var rafId = null;
+      var lastTs = 0;
+
+      function middlesForLevel(lv) { return MIDDLES_BY_LEVEL[Math.min(lv, 3)]; }
+      function maxLayers(lv) { return Math.min(3 + lv, 7); }          // middle layers
+      function patienceForLevel(lv) {
+        /* Patience keeps shrinking the longer the shift runs: every level-up
+           trims it, and every burger served trims the next customer's timer a
+           little more, down to a floor. */
+        var ms = 34000 - (lv - 1) * 2000 - (S ? S.served : 0) * 450;
+        return Math.max(12000, ms);
+      }
+
+      function newRun() {
+        S = {
+          playing: true, score: 0, level: 1, served: 0, servedThisLevel: 0,
+          stars: 3, combo: 0, bestCombo: 0, ticket: 0,
+          customer: null, order: [], plate: [], patience: 1, patienceMs: 30000, resolving: false
+        };
+      }
+
+      /* ================= Audio (tiny WebAudio blips) ================= */
+      var AC = null;
+      function audio() {
+        if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+        if (AC && AC.state === "suspended") { AC.resume(); }
+        return AC;
+      }
+      function blip(freq, dur, type, vol, when) {
+        var ac = audio(); if (!ac) return;
+        var t = ac.currentTime + (when || 0);
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(vol || 0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      }
+      function sndAdd() { blip(300 + S.plate.length * 45, 0.09, "triangle", 0.14); }
+      function sndServe() { blip(660, 0.12, "sine", 0.14); blip(880, 0.14, "sine", 0.14, 0.09); blip(1320, 0.2, "sine", 0.12, 0.18); }
+      function sndWrong() { blip(160, 0.22, "sawtooth", 0.10); blip(120, 0.28, "sawtooth", 0.10, 0.06); }
+      function sndLevel() { blip(523, 0.12, "square", 0.08); blip(659, 0.12, "square", 0.08, 0.1); blip(784, 0.12, "square", 0.08, 0.2); blip(1047, 0.24, "square", 0.09, 0.3); }
+
+      /* ================= Rendering ================= */
+      function renderStars() {
+        var html = "";
+        for (var i = 0; i < 3; i++) html += (i < S.stars ? STAR_ON : STAR_OFF);
+        els.stars.innerHTML = html;
+      }
+      function renderHud() {
+        els.score.textContent = S.score;
+        els.level.textContent = S.level;
+        els.served.textContent = S.served;
+        els.comboLabel.textContent = S.combo >= 2 ? "Combo x" + S.combo + " — keep it rolling!" : "";
+        renderStars();
+      }
+      function renderTicket() {
+        var html = "";
+        for (var i = 0; i < S.order.length; i++) {
+          var cls = "tlayer";
+          if (i < S.plate.length) cls += (S.plate[i] === S.order[i] ? " done" : " wrong");
+          html += '<div class="' + cls + '">' + ING[S.order[i]].art() + "</div>";
+        }
+        els.ticketStack.innerHTML = html;
+        els.ticketNo.textContent = "#" + S.ticket;
+      }
+      function renderPlate() {
+        if (!S.plate.length) {
+          els.stack.innerHTML = '<div class="empty-note">Plate\'s empty — tap an ingredient to start stacking.</div>';
+          return;
+        }
+        var html = "";
+        for (var i = 0; i < S.plate.length; i++) {
+          html += '<div class="layer">' + ING[S.plate[i]].art() + "</div>";
+        }
+        els.stack.innerHTML = html;
+      }
+      function renderPatience() {
+        var pct = Math.max(0, Math.round(S.patience * 100));
+        els.pfill.style.width = pct + "%";
+        els.pfill.className = "pfill" + (S.patience <= 0.25 ? " low" : (S.patience <= 0.55 ? " mid" : ""));
+        els.patText.textContent = Math.ceil(S.patience * S.patienceMs / 1000) + "s";
+      }
+      function renderGrid() {
+        var html = "";
+        ING_ORDER.forEach(function (id) {
+          var ing = ING[id];
+          var locked = ing.unlock > S.level;
+          html += '<button type="button" class="ing' + (locked ? " locked" : "") + '" data-ing="' + id + '" ' +
+            (locked ? 'aria-disabled="true"' : "") + '><span class="ing-art">' + ing.art() + "</span><span>" + ing.name + "</span>" +
+            (locked ? '<span class="locktag">Shift ' + ing.unlock + "</span>" : "") + "</button>";
+        });
+        els.grid.innerHTML = html;
+      }
+      var toastTimer = null;
+      function toast(msg, ms) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, ms || 2200);
+      }
+      function floatScore(text) {
+        els.floatScore.textContent = text;
+        els.floatScore.classList.remove("show");
+        void els.floatScore.offsetWidth;
+        els.floatScore.classList.add("show");
+      }
+      function say(text) { els.ticketNote.textContent = text; }
+      function custMood(cls) {
+        els.custPhoto.classList.remove("bounce", "angry");
+        void els.custPhoto.offsetWidth;
+        if (cls) els.custPhoto.classList.add(cls);
+      }
+
+      /* ================= Orders ================= */
+      function pickCustomer() {
+        var c;
+        do { c = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)]; }
+        while (S.customer && c.name === S.customer.name && CUSTOMERS.length > 1);
+        return c;
+      }
+      function makeOrder() {
+        var pool = middlesForLevel(S.level);
+        var n = 2 + Math.floor(Math.random() * (maxLayers(S.level) - 1)); // 2..maxLayers middles
+        var middles = [];
+        var lastMid = null;
+        for (var i = 0; i < n; i++) {
+          var m = pool[Math.floor(Math.random() * pool.length)];
+          if (m === lastMid && Math.random() < 0.6) m = pool[Math.floor(Math.random() * pool.length)];
+          middles.push(m); lastMid = m;
+        }
+        /* Every burger always has meat: force at least one patty into the stack. */
+        if (middles.indexOf("patty") === -1) {
+          middles[Math.floor(Math.random() * middles.length)] = "patty";
+        }
+        return ["bun-bottom"].concat(middles, ["bun-top"]);
+      }
+      function nextCustomer() {
+        S.ticket += 1;
+        S.customer = pickCustomer();
+        S.order = makeOrder();
+        S.plate = [];
+        S.patienceMs = patienceForLevel(S.level);
+        S.patience = 1;
+        S.resolving = false;
+        els.custImg.src = S.customer.img;
+        els.custImg.alt = S.customer.alt;
+        els.custName.textContent = S.customer.name;
+        custMood("bounce");
+        say(GREETINGS[Math.floor(Math.random() * GREETINGS.length)]);
+        renderTicket(); renderPlate(); renderPatience();
+      }
+
+      /* ================= Actions ================= */
+      function addIngredient(id) {
+        if (!S || !S.playing || S.resolving) return;
+        if (ING[id].unlock > S.level) return;
+        if (S.plate.length >= 10) { toast("That burger is stacked to the ceiling!"); return; }
+        S.plate.push(id);
+        sndAdd();
+        renderPlate(); renderTicket();
+      }
+      function undo() {
+        if (!S || !S.playing || S.resolving || !S.plate.length) return;
+        S.plate.pop();
+        blip(220, 0.07, "triangle", 0.1);
+        renderPlate(); renderTicket();
+      }
+      function clearPlate() {
+        if (!S || !S.playing || S.resolving || !S.plate.length) return;
+        S.plate = [];
+        blip(180, 0.09, "triangle", 0.1);
+        renderPlate(); renderTicket();
+      }
+      function arraysEqual(a, b) {
+        if (a.length !== b.length) return false;
+        for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+        return true;
+      }
+      function serve() {
+        if (!S || !S.playing || S.resolving) return;
+        if (!S.plate.length) { toast("The plate is empty — build the burger first!"); return; }
+        if (arraysEqual(S.plate, S.order)) {
+          S.resolving = true;
+          var base = 60 + S.order.length * 15;
+          var tip = Math.round(S.patience * 90);
+          S.combo += 1;
+          S.bestCombo = Math.max(S.bestCombo, S.combo);
+          var comboBonus = (S.combo - 1) * 10;
+          var gained = base + tip + comboBonus;
+          S.score += gained;
+          S.served += 1;
+          S.servedThisLevel += 1;
+          sndServe();
+          custMood("bounce");
+          say(THANKS[Math.floor(Math.random() * THANKS.length)]);
+          floatScore("+" + gained + (tip >= 55 ? "  big tip!" : ""));
+          renderHud();
+          var leveled = false;
+          if (S.servedThisLevel >= 5) {
+            S.level += 1; S.servedThisLevel = 0; leveled = true;
+            S.score += 150;
+          }
+          setTimeout(function () {
+            if (!S.playing) return;
+            if (leveled) {
+              sndLevel();
+              var unlocked = ING_ORDER.filter(function (id) { return ING[id].unlock === S.level; })
+                .map(function (id) { return ING[id].name; });
+              toast("Shift " + S.level + "! +150 bonus." + (unlocked.length ? " New on the grill: " + unlocked.join(", ") + "." : " Orders get bigger, patience gets thinner."), 3000);
+              renderGrid(); renderHud();
+            }
+            nextCustomer();
+          }, 950);
+        } else {
+          S.combo = 0;
+          S.patience = Math.max(0.02, S.patience - 0.22);
+          sndWrong();
+          custMood("angry");
+          say(ANGRY[0] + " Check the red layers on the ticket.");
+          renderHud(); renderTicket(); renderPatience();
+        }
+      }
+      function walkOut() {
+        S.resolving = true;
+        S.stars -= 1;
+        S.combo = 0;
+        sndWrong();
+        custMood("angry");
+        say(ANGRY[1]);
+        renderHud();
+        if (S.stars <= 0) {
+          setTimeout(gameOver, 800);
+        } else {
+          toast("A customer walked out — one star gone!");
+          setTimeout(function () { if (S.playing) nextCustomer(); }, 1100);
+        }
+      }
+      function gameOver() {
+        S.playing = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        $("final-score").textContent = S.score;
+        $("final-served").textContent = S.served;
+        $("final-level").textContent = S.level;
+        $("over-line").textContent = "Three customers walked out hungry. Final score " + S.score +
+          " with " + S.served + " burgers served" + (S.bestCombo >= 3 ? " and a best combo of x" + S.bestCombo : "") + ".";
+        els.overOverlay.hidden = false;
+      }
+
+      /* ================= Patience loop ================= */
+      function loop(ts) {
+        if (!S || !S.playing) return;
+        if (!lastTs) lastTs = ts;
+        var dt = ts - lastTs;
+        lastTs = ts;
+        if (!S.resolving && S.patience > 0) {
+          S.patience -= dt / S.patienceMs;
+          if (S.patience <= 0) {
+            S.patience = 0;
+            renderPatience();
+            walkOut();
+          } else {
+            renderPatience();
+          }
+        }
+        rafId = requestAnimationFrame(loop);
+      }
+      function startLoop() {
+        lastTs = 0;
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      /* ================= Start / restart ================= */
+      function startGame() {
+        audio();
+        newRun();
+        els.startOverlay.hidden = true;
+        els.overOverlay.hidden = true;
+        renderGrid(); renderHud();
+        S.ticket = 0;
+        nextCustomer();
+        startLoop();
+      }
+
+      /* ================= Wiring ================= */
+      els.grid.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-ing]");
+        if (btn) addIngredient(btn.getAttribute("data-ing"));
+      });
+      $("btn-undo").addEventListener("click", undo);
+      $("btn-clear").addEventListener("click", clearPlate);
+      $("btn-serve").addEventListener("click", serve);
+      $("btn-start").addEventListener("click", startGame);
+      $("btn-again").addEventListener("click", startGame);
+      document.addEventListener("keydown", function (e) {
+        if (!S || !S.playing) {
+          if (e.key === "Enter" && !els.startOverlay.hidden) startGame();
+          return;
+        }
+        if (e.key === "Enter") { e.preventDefault(); serve(); return; }
+        if (e.key === "Backspace") { e.preventDefault(); undo(); return; }
+        for (var i = 0; i < ING_ORDER.length; i++) {
+          if (ING[ING_ORDER[i]].key === e.key) { addIngredient(ING_ORDER[i]); return; }
+        }
+      });
+
+      /* First paint behind the start overlay */
+      newRun();
+      S.playing = false;
+      renderGrid(); renderHud();
+      S.order = makeOrder(); S.customer = CUSTOMERS[0];
+      renderTicket(); renderPlate(); renderPatience();
+    </script>
+    <script>
+      (function () {
+        "use strict";
+        /* ================= leaderboard + likes (Firebase, lazy) ================= */
+        var FB_CONFIG = {"apiKey":"AIzaSyAWRIgijYLkeNefIhqA_MS8W5YpEfRjQs0","authDomain":"quantum-inu-games.firebaseapp.com","projectId":"quantum-inu-games","storageBucket":"quantum-inu-games.firebasestorage.app","messagingSenderId":"996089422788","appId":"1:996089422788:web:3c0917eeb3d1fdd1acba91"};
+        var fbPromise = null;
+        function loadFirebase() {
+          if (!fbPromise) {
+            fbPromise = (async function () {
+              var appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+              var fsMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+              var app = appMod.initializeApp(FB_CONFIG);
+              return { db: fsMod.getFirestore(app), fs: fsMod };
+            })();
+          }
+          return fbPromise;
+        }
+        var BLOCKED = ["fuck","shit","bitch","cunt","dick","cock","pussy","porn","sex","nude","naked","boob","tits","cum","anal","whore","slut","fag","nigger","nigga","vagina","penis","dildo","horny","hentai","onlyfans","wank","jizz","boner","rape","pedo","incest","blowjob","asshole","twat"];
+        var LEET = {"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","!":"i"};
+        function nameBlocked(name) {
+          var n = String(name).toLowerCase().split("").map(function (ch) { return LEET[ch] || ch; }).join("").replace(/[^a-z]/g, "");
+          return BLOCKED.some(function (w) { return n.indexOf(w) !== -1; });
+        }
+        function escHtml(s) {
+          return String(s).replace(/[&<>"']/g, function (ch) {
+            return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+          });
+        }
+        function boardHTML(rows, myName, myScore) {
+          if (!rows.length) return "<div class='board-note'>No scores yet — be the first on the board!</div>";
+          var marked = false;
+          var html = "<table class='board'><tr><th>#</th><th>Name</th><th class='r'>Score</th></tr>";
+          rows.forEach(function (r, i) {
+            var me = !marked && myName != null && r.name === myName && r.score === myScore;
+            if (me) marked = true;
+            html += "<tr" + (me ? " class='me'" : "") + "><td>" + (i + 1) + "</td><td>" + escHtml(r.name) + "</td><td class='r'>" + r.score + "</td></tr>";
+          });
+          return html + "</table>";
+        }
+        async function fetchBoard() {
+          var fb = await loadFirebase();
+          var q = fb.fs.query(fb.fs.collection(fb.db, "scores"), fb.fs.where("game", "==", "burgertime"), fb.fs.limit(200));
+          var snap = await fb.fs.getDocs(q);
+          var rows = [];
+          snap.forEach(function (d) {
+            var v = d.data();
+            if (v && v.game === "burgertime" && typeof v.score === "number" && typeof v.name === "string" && !nameBlocked(v.name)) {
+              rows.push({ name: v.name, score: v.score });
+            }
+          });
+          rows.sort(function (a, b) { return b.score - a.score; });
+          return rows.slice(0, 10);
+        }
+        var submitted = false;
+        var lbNameEl = document.getElementById("lbName");
+        var lbMsgEl = document.getElementById("lbMsg");
+        var lbSubmitEl = document.getElementById("lbSubmit");
+        var overBoardEl = document.getElementById("overBoard");
+        try { var savedLbName = localStorage.getItem("qi-lb-name"); if (savedLbName) lbNameEl.value = savedLbName; } catch (e) {}
+        function currentScore() {
+          var n = parseInt(document.getElementById("final-score").textContent, 10);
+          return isNaN(n) ? 0 : n;
+        }
+        function resetLbForm() {
+          submitted = false;
+          lbSubmitEl.disabled = false;
+          lbSubmitEl.textContent = "Submit Score";
+          lbMsgEl.textContent = "";
+          lbMsgEl.className = "lb-msg";
+          overBoardEl.innerHTML = "";
+          fetchBoard().then(function (rows) { overBoardEl.innerHTML = boardHTML(rows, null, null); })
+                      .catch(function () { overBoardEl.innerHTML = ""; });
+        }
+        /* reset the submit form each time the game-over overlay appears */
+        var overEl = document.getElementById("over-overlay");
+        var wasHidden = overEl.hidden;
+        new MutationObserver(function () {
+          var hidden = overEl.hidden;
+          if (wasHidden && !hidden) resetLbForm();
+          wasHidden = hidden;
+        }).observe(overEl, { attributes: true, attributeFilter: ["hidden"] });
+        document.getElementById("lbForm").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          if (submitted) return;
+          var name = lbNameEl.value.trim();
+          var msg = lbMsgEl;
+          if (!name) { msg.textContent = "Type a name first"; msg.className = "lb-msg err"; return; }
+          if (nameBlocked(name)) {
+            msg.textContent = "That name isn't allowed — pick another";
+            msg.className = "lb-msg err"; return;
+          }
+          var score = currentScore();
+          var btn = lbSubmitEl; btn.disabled = true; btn.textContent = "Submitting…";
+          try {
+            try { localStorage.setItem("qi-lb-name", name); } catch (err) {}
+            var fb = await loadFirebase();
+            await fb.fs.addDoc(fb.fs.collection(fb.db, "scores"), {
+              name: name, score: score, game: "burgertime", ts: fb.fs.serverTimestamp()
+            });
+            submitted = true;
+            msg.textContent = "Score submitted!"; msg.className = "lb-msg ok";
+            btn.textContent = "Submitted ✓";
+            try { overBoardEl.innerHTML = boardHTML(await fetchBoard(), name, score); }
+            catch (err) { overBoardEl.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+          } catch (err) {
+            msg.textContent = "Leaderboard unavailable right now"; msg.className = "lb-msg err";
+            btn.disabled = false; btn.textContent = "Submit Score";
+          }
+        });
+        document.getElementById("lbBtn").addEventListener("click", async function () {
+          var panel = document.getElementById("lbPanel");
+          panel.classList.add("show");
+          var body = document.getElementById("lbPanelBody");
+          body.innerHTML = "<div class='board-note'>Loading…</div>";
+          try { body.innerHTML = boardHTML(await fetchBoard(), null, null); }
+          catch (e) { body.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+        });
+        document.getElementById("lbClose").addEventListener("click", function () { document.getElementById("lbPanel").classList.remove("show"); });
+        document.getElementById("lbPanel").addEventListener("click", function (e) { if (e.target === this) this.classList.remove("show"); });
+
+        /* ================= like button ================= */
+        var likeBusy = false;
+        function likedBefore() {
+          try { return localStorage.getItem("qi-liked-burgertime") === "1"; } catch (e) { return false; }
+        }
+        function paintLike(count) {
+          var heart = document.querySelector("#likeBtn .heart");
+          heart.textContent = likedBefore() ? "❤️" : "🤍";
+          if (typeof count === "number") document.getElementById("likeCount").textContent = count;
+        }
+        async function loadLike() {
+          paintLike();
+          try {
+            var fb = await loadFirebase();
+            var snap = await fb.fs.getDoc(fb.fs.doc(fb.db, "likes", "burgertime"));
+            paintLike(snap.exists() ? (snap.data().count || 0) : 0);
+          } catch (e) { document.getElementById("likeCount").textContent = "–"; }
+        }
+        document.getElementById("likeBtn").addEventListener("click", async function () {
+          if (likeBusy) return;
+          likeBusy = true;
+          var was = likedBefore();
+          var delta = was ? -1 : 1;
+          try {
+            var fb = await loadFirebase();
+            var ref = fb.fs.doc(fb.db, "likes", "burgertime");
+            try {
+              await fb.fs.updateDoc(ref, { count: fb.fs.increment(delta) });
+            } catch (e1) {
+              await fb.fs.setDoc(ref, { count: Math.max(0, delta) }, { merge: true });
+            }
+            var snap = await fb.fs.getDoc(ref);
+            var c = snap.exists() ? (snap.data().count || 0) : 0;
+            try {
+              if (was) localStorage.removeItem("qi-liked-burgertime");
+              else localStorage.setItem("qi-liked-burgertime", "1");
+            } catch (e2) {}
+            paintLike(Math.max(0, c));
+          } catch (e) { /* leave the heart as it was */ }
+          likeBusy = false;
+        });
+        loadLike();
+      })();
+    </script>
+  </body>
+</html>
