@@ -274,7 +274,7 @@
       .r-title {
         flex: 1 1 auto; min-width: 0;
         font-weight: 650; font-size: 15px; line-height: 1.2;
-        white-space: normal;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .r-sub {
         display: block; flex: 1 1 auto; min-width: 0;
@@ -496,7 +496,7 @@
       }
       @media (max-width: 720px) {
         .row { grid-template-columns: 20px auto minmax(0, 1fr); gap: 8px; padding: 6px 12px 6px 6px; }
-        .r-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+        .r-title { line-height: 1.2; }
         .radio-badge { width: 60px; height: 60px; font-size: 30px; border-radius: 16px; }
         .btn { padding: 11px 18px; }
         /* collapsed player on mobile: title + artist move up top, together
@@ -1061,7 +1061,23 @@
         tc.textContent = list.length === TRACKS.length
           ? TRACKS.length + " songs"
           : list.length + " of " + TRACKS.length + " songs";
+        fitTitles();
         evenRows();
+      }
+
+      /* one shared title size: the largest size where every title fits on one line */
+      function fitTitles() {
+        var titles = rowsEl.querySelectorAll(".r-title"), base = 15, worst = base, i, s;
+        if (!titles.length) { return; }
+        for (i = 0; i < titles.length; i++) { titles[i].style.fontSize = base + "px"; }
+        for (i = 0; i < titles.length; i++) {
+          if (titles[i].clientWidth > 0 && titles[i].scrollWidth > titles[i].clientWidth) {
+            s = base * titles[i].clientWidth / titles[i].scrollWidth;
+            if (s < worst) { worst = s; }
+          }
+        }
+        var size = Math.max(10.5, Math.floor(worst * 10) / 10) + "px";
+        for (i = 0; i < titles.length; i++) { titles[i].style.fontSize = size; }
       }
 
       /* every row takes the height of the tallest row, so the list is even */
@@ -1085,8 +1101,13 @@
       var evenRowsT;
       window.addEventListener("resize", function () {
         clearTimeout(evenRowsT);
-        evenRowsT = setTimeout(evenRows, 150);
+        evenRowsT = setTimeout(function () { fitTitles(); evenRows(); }, 150);
       });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { fitTitles(); evenRows(); });
+      }
+      window.addEventListener("load", function () { fitTitles(); evenRows(); });
+      requestAnimationFrame(function () { fitTitles(); evenRows(); });
 
       /* ---------- sorting ---------- */
       document.querySelectorAll(".hcell[data-sort]").forEach(function (h) {
