@@ -1094,23 +1094,47 @@
         fitTitles();
       }
 
-      /* one shared title size: the largest size where every title fits on one line */
-      var fitCtx = document.createElement("canvas").getContext("2d");
+      /* one shared title size: the largest size where every title fits on one line.
+         Measured with a hidden DOM span in the title's own computed font — canvas
+         measureText silently falls back to the wrong font on iOS Safari when the
+         font stack contains system-ui/-apple-system, so it under-measured and
+         never shrank anything. The span measures what the phone actually renders. */
+      var fitMeasurer = document.createElement("span");
+      fitMeasurer.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;width:auto;max-width:none;padding:0;border:0;";
       function fitTitles() {
-        var titles = rowsEl.querySelectorAll(".r-title"), base = 15, worst = base, i, w, s;
+        var titles = rowsEl.querySelectorAll(".r-title"), base = 15, i, w, s;
         if (!titles.length) { return; }
         var avail = titles[0].clientWidth;
         if (!avail) { return; }
-        fitCtx.font = "700 " + base + "px " + getComputedStyle(titles[0]).fontFamily;
+        if (!fitMeasurer.parentNode) { document.body.appendChild(fitMeasurer); }
+        var cs = getComputedStyle(titles[0]);
+        fitMeasurer.style.fontFamily = cs.fontFamily;
+        fitMeasurer.style.fontWeight = cs.fontWeight;
+        fitMeasurer.style.fontStyle = cs.fontStyle;
+        fitMeasurer.style.letterSpacing = cs.letterSpacing;
+        var size = base;
+        fitMeasurer.style.fontSize = base + "px";
         for (i = 0; i < titles.length; i++) {
-          w = fitCtx.measureText(titles[i].textContent).width;
+          fitMeasurer.textContent = titles[i].textContent;
+          w = fitMeasurer.offsetWidth;
           if (w > avail) {
             s = base * avail / w;
-            if (s < worst) { worst = s; }
+            if (s < size) { size = s; }
           }
         }
-        var size = Math.max(10.5, Math.floor(worst * 0.99 * 10) / 10) + "px";
-        for (i = 0; i < titles.length; i++) { titles[i].style.fontSize = size; }
+        size = Math.max(9.5, Math.floor(size * 0.99 * 10) / 10);
+        /* second pass at the chosen size: shrink again if anything still overflows */
+        fitMeasurer.style.fontSize = size + "px";
+        for (i = 0; i < titles.length; i++) {
+          fitMeasurer.textContent = titles[i].textContent;
+          w = fitMeasurer.offsetWidth;
+          if (w > avail) {
+            s = size * avail / w;
+            if (s < size) { size = Math.max(9.5, Math.floor(s * 0.99 * 10) / 10); }
+          }
+        }
+        fitMeasurer.style.fontSize = size + "px";
+        for (i = 0; i < titles.length; i++) { titles[i].style.fontSize = size + "px"; }
       }
 
       /* every row takes the height of the tallest row, so the list is even */
