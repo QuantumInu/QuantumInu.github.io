@@ -1095,17 +1095,21 @@
       }
 
       /* one shared title size: the largest size where every title fits on one line */
+      var fitCtx = document.createElement("canvas").getContext("2d");
       function fitTitles() {
-        var titles = rowsEl.querySelectorAll(".r-title"), base = 15, worst = base, i, s;
+        var titles = rowsEl.querySelectorAll(".r-title"), base = 15, worst = base, i, w, s;
         if (!titles.length) { return; }
-        for (i = 0; i < titles.length; i++) { titles[i].style.fontSize = base + "px"; }
+        var avail = titles[0].clientWidth;
+        if (!avail) { return; }
+        fitCtx.font = "700 " + base + "px " + getComputedStyle(titles[0]).fontFamily;
         for (i = 0; i < titles.length; i++) {
-          if (titles[i].clientWidth > 0 && titles[i].scrollWidth > titles[i].clientWidth) {
-            s = base * titles[i].clientWidth / titles[i].scrollWidth;
+          w = fitCtx.measureText(titles[i].textContent).width;
+          if (w > avail) {
+            s = base * avail / w;
             if (s < worst) { worst = s; }
           }
         }
-        var size = Math.max(10.5, Math.floor(worst * 10) / 10) + "px";
+        var size = Math.max(10.5, Math.floor(worst * 0.99 * 10) / 10) + "px";
         for (i = 0; i < titles.length; i++) { titles[i].style.fontSize = size; }
       }
 
