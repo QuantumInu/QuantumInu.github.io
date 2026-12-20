@@ -195,9 +195,14 @@
       .thead > span:not(.hcell), .hcell.num { display: none; }
       .row {
         display: grid;
-        grid-template-columns: 26px auto minmax(0, 1fr);
-        align-items: stretch;
-        gap: 10px;
+        grid-template-columns: 26px auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "num art title dur"
+          "num art artist artist"
+          "num art genre end";
+        align-items: center;
+        column-gap: 10px;
+        row-gap: 2px;
         padding: 6px 14px 6px 8px;
       }
       .thead {
@@ -229,6 +234,7 @@
       .row.active { background: var(--row-active); }
       .row.active .r-title { color: var(--cyan); }
       .r-num {
+        grid-area: num;
         text-align: center; color: var(--faint); font-size: 14px;
         font-variant-numeric: tabular-nums;
         display: grid; place-items: center; height: 100%;
@@ -261,18 +267,19 @@
         .genre-panel, .np-expand, .genre-toggle svg, .now, .player, .controls-spacer, .np-full { transition: none; }
       }
       .r-art {
+        grid-area: art; align-self: center;
         width: 50px; height: 50px;
         border-radius: 10px;
         object-fit: cover;
         background: #12294d;
         display: block;
       }
-      .r-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; justify-content: space-between; height: 100%; }
-      .r-line1 { display: flex; align-items: baseline; min-width: 0; }
-      .r-line2 { display: flex; align-items: center; min-width: 0; }
-      .r-line3 { display: flex; align-items: center; min-width: 0; }
+      .r-a { grid-area: artist; }
+      .r-g { grid-area: genre; }
+      .r-tail { display: contents; }
       .r-title {
-        flex: 1 1 auto; min-width: 0;
+        grid-area: title;
+        min-width: 0;
         font-weight: 650; font-size: 15px; line-height: 1.2;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
@@ -286,14 +293,15 @@
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .r-dur {
+        grid-area: dur; justify-self: end;
         color: var(--muted); font-size: 13px; text-align: right;
         font-variant-numeric: tabular-nums;
-        flex: 0 0 auto; margin-left: 12px;
       }
       /* ---------- per-track like (shares the homepage card's Firestore like) ---------- */
       .r-end {
+        grid-area: end;
         display: flex; align-items: center; justify-content: flex-end; gap: 6px;
-        min-width: 0; flex: 0 0 auto; margin-left: 10px;
+        min-width: 0;
       }
       .like-btn {
         appearance: none; cursor: pointer;
@@ -495,7 +503,7 @@
         :root { --player-h: 104px; }
       }
       @media (max-width: 720px) {
-        .row { grid-template-columns: 20px auto minmax(0, 1fr); gap: 8px; padding: 6px 12px 6px 6px; }
+        .row { grid-template-columns: 20px auto minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 12px 6px 6px; }
         .r-title { line-height: 1.2; }
         .radio-badge { width: 60px; height: 60px; font-size: 30px; border-radius: 16px; }
         .btn { padding: 11px 18px; }
@@ -529,6 +537,35 @@
           width: 100%; max-width: 40px; max-height: 40px; height: auto; min-width: 0;
           flex: 0 1 auto; border-radius: 8px;
         }
+      }
+    
+      /* ===== desktop: rows spread out under the sort columns ===== */
+      @media (min-width: 1024px) {
+        .thead {
+          display: grid;
+          grid-template-columns: 34px 54px 1fr 1fr 1fr 1fr;
+          column-gap: 12px;
+          justify-content: stretch;
+          padding-left: 8px; padding-right: 14px;
+        }
+        .sort-label { grid-column: 1 / 3; }
+        .thead .hcell { padding-left: 0; padding-right: 0; }
+        .thead .hcell[data-sort="title"] { grid-column: 3; }
+        .thead .hcell[data-sort="artist"] { grid-column: 4; }
+        .thead .hcell[data-sort="genre"] { grid-column: 5; }
+        .thead .hcell[data-sort="dur"] { grid-column: 6; justify-self: start; justify-content: flex-start; margin-left: 0; text-align: left; }
+        .row {
+          grid-template-columns: 34px 54px 1fr 1fr 1fr 1fr;
+          grid-template-areas: "num art title artist genre tail";
+          column-gap: 12px;
+          row-gap: 0;
+        }
+        .r-a, .r-g { font-size: 13.5px; color: var(--text); }
+        .r-tail {
+          grid-area: tail;
+          display: flex; align-items: center; gap: 10px; min-width: 0;
+        }
+        .r-dur { text-align: left; }
       }
     </style>
   </head>
@@ -979,33 +1016,18 @@
           img.alt = "";
           img.loading = "lazy";
 
-          var main = document.createElement("div");
-          main.className = "r-main";
-          var line1 = document.createElement("div");
-          line1.className = "r-line1";
           var title = document.createElement("div");
           title.className = "r-title";
           title.textContent = t.title;
           var dur = document.createElement("div");
           dur.className = "r-dur";
           dur.textContent = fmt(t.dur);
-          line1.appendChild(title);
-          line1.appendChild(dur);
-          var line2 = document.createElement("div");
-          line2.className = "r-line2";
           var sub = document.createElement("div");
-          sub.className = "r-sub";
+          sub.className = "r-sub r-a";
           sub.textContent = t.artist;
-          line2.appendChild(sub);
-          var line3 = document.createElement("div");
-          line3.className = "r-line3";
           var genre = document.createElement("div");
-          genre.className = "r-sub";
+          genre.className = "r-sub r-g";
           genre.textContent = t.genre;
-          line3.appendChild(genre);
-          main.appendChild(line1);
-          main.appendChild(line2);
-          main.appendChild(line3);
 
           var end = document.createElement("div");
           end.className = "r-end";
@@ -1043,11 +1065,17 @@
           paintLike(t.file, like);
           currentLikeBtns[t.file] = like;
           end.appendChild(like);
-          line3.appendChild(end);
+          var tail = document.createElement("div");
+          tail.className = "r-tail";
+          tail.appendChild(end);
+          tail.appendChild(dur);
 
           row.appendChild(num);
           row.appendChild(img);
-          row.appendChild(main);
+          row.appendChild(title);
+          row.appendChild(sub);
+          row.appendChild(genre);
+          row.appendChild(tail);
 
           row.addEventListener("click", function () { playFromList(t.id); });
           row.addEventListener("keydown", function (e) {
