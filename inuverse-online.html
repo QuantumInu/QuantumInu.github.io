@@ -7456,53 +7456,85 @@ body.inworld #chatDock{display:flex}
         var isBlast = en.kind === 'guardian';
         var m = isBlast ? buildBlastShot() : buildSpearShot();
         var sx = en.x, sz = en.z, sy = en.group.position.y + en.plateH * 0.6;
-        var tx = player.position.x, tz = player.position.z, ty = player.position.y + 1.05;
+        /* SHARED TARGET: the shot is aimed at the enemy's current
+           target player — in a shared world that may be another
+           player, whose position the referee tracks from vale3d */
+        var shotTgtUid = enemySharedActive() ? (en.tgtUid || myNetUid()) : null;
+        var shotLocal = !shotTgtUid || shotTgtUid === myNetUid();
+        var tx = shotLocal ? player.position.x : en.tgtX, tz = shotLocal ? player.position.z : en.tgtZ, ty = shotLocal ? player.position.y + 1.05 : surfaceH(tx, tz) + 1.05;
         var d = Math.hypot(tx - sx, tz - sz);
         var speed = isBlast ? 16 : 25;   // blasts are heavy and lobbed; spears fly flat and fast
         var travel = d;
         if (isBlast && d > 0.01){   // FOREST BLASTS TRAVEL FURTHER (Jonathan's order): the blast is aimed THROUGH QI — it flies ~9 units past where he stood when it was loosed, so it carries on past a dodge instead of dying on that spot, and its flight time stretches to match
           tx += (tx - sx) / d * 9; tz += (tz - sz) / d * 9; travel = d + 9;
         }
-        enemyShots.push({ m:m, t:0, dur:Math.max(0.25, travel / speed), sx:sx, sy:sy, sz:sz, tx:tx, ty:ty, tz:tz, arc:isBlast ? 0.25 : 0.9, dmg:(en.dmg ? en.dmg[0] + Math.random() * (en.dmg[1] - en.dmg[0]) : 5), kind:isBlast ? 'blast' : 'spear', homing:isBlast });
+        var newShot = { m:m, t:0, dur:Math.max(0.25, travel / speed), sx:sx, sy:sy, sz:sz, tx:tx, ty:ty, tz:tz, arc:isBlast ? 0.25 : 0.9, dmg:(en.dmg ? en.dmg[0] + Math.random() * (en.dmg[1] - en.dmg[0]) : 5), kind:isBlast ? 'blast' : 'spear', homing:isBlast, tgtUid:shotTgtUid, fromId:en.id };
+        enemyShots.push(newShot);
         m.position.set(sx, sy, sz);
         scene.add(m);
         en.castT = 0.35;   // the throwing arm rears and hurls (see the gait pass in updateEnemy)
+        if (enemySharedActive()) netBroadcastEnemyShot(en, isBlast ? 'blast' : 'spear', sx, sy, sz, newShot.tx, newShot.tz, shotTgtUid);   // every other client draws this same spear / blast flying
         if (isBlast) sfxTone(300, 90, 0.25, 'sawtooth', 0.07); else sfxTone(900, 300, 0.12, 'triangle', 0.045);
       }
       function shotPosAt(sh, k){
         return [sh.sx + (sh.tx - sh.sx) * k, sh.sy + (sh.ty - sh.sy) * k + Math.sin(k * Math.PI) * sh.arc, sh.sz + (sh.tz - sh.sz) * k];
       }
+      /* Where a shot's target player actually is: the local player
+         for local shots, the shared vale3d position for a shot a
+         referee fired at a remote player, the shot's own aim point
+         as a last resort. Visual-only shots (broadcast copies drawn
+         on other clients) never use this — they never damage. */
+      function shotTargetPos(sh){
+        if (!sh.tgtUid || sh.tgtUid === myNetUid()) return [player.position.x, player.position.y + 1.0, player.position.z];
+        try {
+          var lv = (typeof lastValeData !== 'undefined' && lastValeData) ? lastValeData[sh.tgtUid] : null;
+          if (lv && typeof lv.x === 'number' && typeof lv.z === 'number') return [lv.x, surfaceH(lv.x, lv.z) + 1.0, lv.z];
+        } catch(e){}
+        var rp = enemyNet.players[sh.tgtUid];
+        if (rp) return [rp.x, surfaceH(rp.x, rp.z) + 1.0, rp.z];
+        return [sh.tx, sh.ty, sh.tz];
+      }
       function updateEnemyShots(dt){
         for (var i = enemyShots.length - 1; i >= 0; i--){
           var sh = enemyShots[i]; sh.t += dt / sh.dur;
-          if (sh.homing && !playerDead && sh.t < 1){   // FOREST BLASTS TRACK A BIT (Jonathan's order): every frame the aim point leans gently toward a spot just past where QI is NOW — the flight visibly bends after him and punishes running a straight line, but the lean is capped gentle, so a sharp dodge still shakes the blast off
+          var shTgtDead = (!sh.tgtUid || sh.tgtUid === myNetUid()) ? playerDead : false;
+          if (sh.homing && !sh.visualOnly && !shTgtDead && sh.t < 1){   // FOREST BLASTS TRACK A BIT (Jonathan's order): every frame the aim point leans gently toward a spot just past where QI is NOW — the flight visibly bends after him and punishes running a straight line, but the lean is capped gentle, so a sharp dodge still shakes the blast off
             var hk = Math.min(0.055, dt * 2.1);
-            var hdx2 = player.position.x - sh.sx, hdz2 = player.position.z - sh.sz, hd2 = Math.hypot(hdx2, hdz2) || 1;
-            sh.tx += ((player.position.x + hdx2 / hd2 * 5) - sh.tx) * hk;
-            sh.tz += ((player.position.z + hdz2 / hd2 * 5) - sh.tz) * hk;
-            sh.ty += ((player.position.y + 1.05) - sh.ty) * hk;
+            var htp = shotTargetPos(sh);
+            var hdx2 = htp[0] - sh.sx, hdz2 = htp[2] - sh.sz, hd2 = Math.hypot(hdx2, hdz2) || 1;
+            sh.tx += ((htp[0] + hdx2 / hd2 * 5) - sh.tx) * hk;
+            sh.tz += ((htp[2] + hdz2 / hd2 * 5) - sh.tz) * hk;
+            sh.ty += ((htp[1] + 0.05) - sh.ty) * hk;
           }
           var tt = Math.min(1, sh.t), tt2 = Math.min(1, tt + 0.05);
           var p = shotPosAt(sh, tt), p2 = shotPosAt(sh, tt2);
           sh.m.position.set(p[0], p[1], p[2]);
           sh.m.lookAt(p2[0], p2[1], p2[2]);
           var done = false, hit = false;
-          if (!playerDead){
-            var hdx = p[0] - player.position.x, hdz = p[2] - player.position.z, hdy = p[1] - (player.position.y + 1.0);
+          if (!sh.visualOnly && !shTgtDead){
+            var stp = shotTargetPos(sh);
+            var hdx = p[0] - stp[0], hdz = p[2] - stp[2], hdy = p[1] - stp[1];
             if (hdx * hdx + hdz * hdz < 0.72 && Math.abs(hdy) < 1.25){ hit = true; done = true; }
           }
           if (!done && tt > 0.05 && losBlocked(sh.sx, sh.sz, p[0], p[2])) done = true;   // a building, hut or cave wall eats the shot — no shooting through
           if (!done && sh.t >= 1){
             done = true;
-            if (!playerDead){
-              var fdx = p[0] - player.position.x, fdz = p[2] - player.position.z;
+            if (!sh.visualOnly && !shTgtDead){
+              var stp2 = shotTargetPos(sh);
+              var fdx = p[0] - stp2[0], fdz = p[2] - stp2[2];
               if (fdx * fdx + fdz * fdz < 1.21) hit = true;
             }
           }
           if (done){
             scene.remove(sh.m);
             enemyShots.splice(i, 1);
-            if (hit) damagePlayer(sh.dmg);
+            if (hit){
+              /* a referee's shot that lands on a REMOTE player is
+                 delivered as a damage event to that player's own
+                 client; a shot at the local player hurts him here */
+              if (sh.tgtUid && sh.tgtUid !== myNetUid()) netSendPlayerHit(sh.tgtUid, sh.dmg, sh.fromId || '');
+              else damagePlayer(sh.dmg);
+            }
           }
         }
       }
@@ -7517,6 +7549,17 @@ body.inworld #chatDock{display:flex}
           flashT:0, fmats:null,
           shootT:1 + Math.random() * 1.5, castT:0, ranged:!!o.ranged, arms:o.arms || null,
           legs:o.legs || null, gait:Math.random()*6.28, lx:o.x, lz:o.z, legAmp:0,
+          /* SHARED ENEMIES: every enemy carries a STABLE id — its index
+             in spawn order, identical on every client because every
+             client builds the Vale in the same order — plus the
+             networking state the shared-enemy layer below runs on.
+             netIsRef starts true so a client with no live session
+             referees (simulates) every enemy locally, exactly as the
+             game has always worked solo. */
+          id:'e' + enemies.length, netIsRef:true, netRefUid:null, netSeenAt:0,
+          netTx:o.x, netTz:o.z, netYaw:0, netLh:null, netLhSeen:0,
+          killSeq:0, awardSeq:0, killerUid:null, killCry:0,
+          tgtUid:null, tgtX:o.x, tgtZ:o.z, pubT:0, pubKey:'',
           plate:makePlate(o.name, o.level, '', false)
         };
         if (treeAt(en.x, en.z, en.radius)){   // never spawn inside a tree — relocate the spawn to clear ground
@@ -8080,31 +8123,70 @@ body.inworld #chatDock{display:flex}
         }
       }
       /* ---- combat actions ---- */
+      /* ---- damage routing (SHARED ENEMIES) ----
+         damageEnemy is the ONLY door an arrow (or any future hit)
+         goes through. Offline / solo it applies the hit locally,
+         exactly as it always has. In a shared session the hit is
+         applied locally ONLY by the enemy's referee; anyone else's
+         hit is sent to the referee as a hit event (netSendHit), so
+         two players shooting the same enemy can never double-apply
+         or double-kill it — the referee's hp is the one true hp,
+         broadcast to everyone in the shared record. */
       function damageEnemy(en, dmg, crit){
         if (!en || en.dead || playerDead) return;   // a RETURNING (evading) enemy takes damage like any other — Jonathan's order: walking back must not make it untouchable
+        if (enemySharedActive() && !en.netIsRef){ netSendHit(en, dmg, crit); return; }
+        applyEnemyDamage(en, dmg, crit, myNetUid());
+      }
+      /* The referee-side (or solo) application of one hit: hp, flash,
+         combat text, aggro — and death, via markEnemyDead. The
+         attacker's uid rides along so the kill can be credited to
+         exactly one player. */
+      function applyEnemyDamage(en, dmg, crit, byUid){
+        if (!en || en.dead) return;
         en.hp -= dmg; en.lastHitT = nowS();
         en.flashT = 0.16; setEnemyFlash(en, 1);   // red hit flash
-        sfxHit(crit);
+        if (!byUid || byUid === myNetUid()) sfxHit(crit);
         spawnFCT(en.x, en.group.position.y + en.plateH + 0.25, en.z, String(Math.round(dmg)), crit ? 'crit' : '');
+        en.netLh = { d:Math.round(dmg), c:crit ? 1 : 0, b:byUid || '', ts:Date.now() };   // last-hit broadcast: every other client pops this same number over the enemy, so everyone SEES the hit land
+        en.netLhSeen = en.netLh.ts;
         if (en.kind !== 'dummy' && en.state === 'idle') en.state = 'chase';
         if (targetEnemy === en) refreshTargetFrame();
-        if (en.hp <= 0) killEnemy(en);
+        if (en.hp <= 0) markEnemyDead(en, byUid);
+        else if (enemySharedActive() && en.netIsRef) netPublishEnemy(en, false);
       }
-      function killEnemy(en){
+      /* Death, authoritative side: the enemy dies ONCE, here. The
+         kill is stamped with the killer's uid, a per-enemy kill
+         sequence number and the crystal roll, and that stamp is
+         what gets broadcast — so the reward can be paid exactly
+         once, to the killer only (see awardKillIfMine). */
+      function markEnemyDead(en, killerUid){
         en.hp = 0; en.dead = true; en.deadT = 0; en.state = 'dead';
+        en.killSeq = (en.killSeq || 0) + 1;
+        en.killerUid = killerUid || myNetUid();
+        en.killCry = (en.kind === 'wolf' || en.kind === 'goblin' || en.kind === 'spider' || en.kind === 'guardian') ? 1 + Math.floor(Math.random()*3) : 0;
         sfxKill();
         if (targetEnemy === en){ autoAttack = false; refreshTargetFrame(); }
+        awardKillIfMine(en);
+        if (enemySharedActive() && en.netIsRef) netPublishEnemy(en, true);
+      }
+      function killEnemy(en){ markEnemyDead(en, myNetUid()); }
+      /* The reward, paid on the KILLER's client only, once per kill
+         sequence: XP, the referee-rolled crystals, and Thin the Pack
+         credit. Every other client sees the same death and pays
+         nothing — no double-pay when two players hit the same enemy. */
+      function awardKillIfMine(en){
+        if (en.killerUid !== myNetUid()) return;
+        if ((en.awardSeq || 0) >= (en.killSeq || 0)) return;
+        en.awardSeq = en.killSeq;
         if (en.xp > 0){
           spawnFCT(player.position.x, player.position.y + 2.3, player.position.z, '+' + en.xp + ' XP', 'xp');
           gainXP(en.xp);
         }
-        if (en.kind === 'wolf' || en.kind === 'goblin' || en.kind === 'spider' || en.kind === 'guardian'){
-          addCrystals(1 + Math.floor(Math.random()*3), en);
-          if (en.kind === 'wolf' && questState === 'active'){
-            questKills = Math.min(QUEST_NEED, questKills + 1);
-            if (questKills >= QUEST_NEED){ questState = 'ready'; showBanner('Objective complete — return to Elder Nucleus!', 2600); sfxQuest(); }
-            updateQuestUI();
-          }
+        if (en.killCry > 0) addCrystals(en.killCry, en);
+        if (en.kind === 'wolf' && questState === 'active'){
+          questKills = Math.min(QUEST_NEED, questKills + 1);
+          if (questKills >= QUEST_NEED){ questState = 'ready'; showBanner('Objective complete — return to Elder Nucleus!', 2600); sfxQuest(); }
+          updateQuestUI();
         }
         updatePlayerFrame();
       }
@@ -8115,6 +8197,350 @@ body.inworld #chatDock{display:flex}
         addLootLine('Received: ◆ ' + n + ' Quantum Crystals');
         updatePlayerFrame();
         queueSaveProgress();   // crystals are per-account money — every gain saves back to hub/users/<uid>
+      }
+      /* ================= SHARED ENEMIES (Jonathan's order: "everyone
+         sees the same enemies just like regular inuverse — and your
+         attacks etc? fix it") =================
+         Until now only PLAYERS were shared (hub/tables/vale3d); every
+         enemy ran privately on each screen, so your goblin was not
+         your friend's goblin. Now the enemies are shared over the
+         same Firebase RTDB, in four nodes under hub/tables/ (the
+         path that accepts writes from this page, vale3d included):
+
+           hub/tables/valeEnemies/<enemyId>   — the one true state of
+             each enemy: position, yaw, hp, dead, state, its referee,
+             its current target, and its last-hit + death stamps.
+           hub/tables/valeEnemyHits/<id>/<hit> — hit EVENTS from any
+             player to the enemy's referee (damage is never written
+             as hp by a non-referee, so hits can't double-apply).
+           hub/tables/valeEnemyShots/<shotId> — shot spawns (enemy
+             spears / blasts and player arrows) so every client SEES
+             every attack fly, not just its result.
+           hub/tables/valePlayerHits/<uid>/<ev> — damage events an
+             enemy's referee deals to a REMOTE player; the victim's
+             own client applies them to itself, once each.
+
+         REFEREE MODEL: exactly one client simulates each enemy at a
+         time — normally the player that enemy is fighting (the live
+         player nearest to it), falling back to whoever is nearest
+         when it idles, claimed whenever the previous referee's
+         record goes stale or its player leaves the world. The
+         referee runs the existing AI (updateEnemy) unchanged in
+         shape and publishes the state above; everyone else MIRRORS:
+         they interpolate to the published position, mirror hp /
+         death / respawn, and never simulate. A player joining late
+         gets the full current valeEnemies snapshot as their first
+         read, so they see the enemies exactly as they stand.
+         Solo / offline: no session → enemySharedActive() is false,
+         every enemy stays locally refereed (netIsRef) and the game
+         plays exactly as it always has. If the enemy channel itself
+         is ever refused, no fresh record ever lands, every client
+         keeps claiming its own enemies, and play degrades to the
+         old per-client behaviour instead of freezing. */
+      var enemyNet = { on:false, started:false, startT:0, tickT:0, hitSeq:0, processedHits:{}, processedPHits:{}, seenShots:{}, players:{}, pollTimer:null };
+      function myNetUid(){ return (typeof hubUid !== 'undefined' && hubUid) ? hubUid : 'me'; }
+      function enemySharedActive(){ return !!(enemyNet.on && typeof hubUid !== 'undefined' && hubUid && typeof hubDb !== 'undefined' && hubDb); }
+      function netServerTs(){ try { return firebase.database.ServerValue.TIMESTAMP; } catch(e){ return Date.now(); } }
+      /* The live player map (uid -> {x,z}) the referee brain picks
+         targets and claims from: the vale3d channel snapshot plus
+         our own live position. */
+      function netPlayersUpdate(){
+        var map = {};
+        try {
+          var src = (typeof lastValeData !== 'undefined' && lastValeData) ? lastValeData : null;
+          if (src) Object.keys(src).forEach(function(k){
+            var v = src[k];
+            if (v && typeof v.x === 'number' && isFinite(v.x) && typeof v.z === 'number' && isFinite(v.z)) map[k] = { x:v.x, z:v.z };
+          });
+        } catch(e){}
+        if (typeof hubUid !== 'undefined' && hubUid) map[hubUid] = { x:player.position.x, z:player.position.z };
+        enemyNet.players = map;
+        return map;
+      }
+      function netNearestPlayer(x, z){
+        var best = null, bd = 1e18, map = enemyNet.players;
+        Object.keys(map).forEach(function(k){
+          var p = map[k], d = Math.hypot(p.x - x, p.z - z);
+          if (d < bd){ bd = d; best = { uid:k, x:p.x, z:p.z, d:d }; }
+        });
+        return best;
+      }
+      /* ---- referee publishing ---- */
+      function netPublishEnemy(en, force){
+        if (!enemySharedActive() || !en.netIsRef || !hubDb) return;
+        var now = Date.now();
+        var key = [Math.round(en.x * 4), Math.round(en.z * 4), Math.round(en.yaw * 20), Math.ceil(en.hp), en.dead ? 1 : 0, en.state, en.tgtUid || '', en.killSeq || 0, en.netLh ? en.netLh.ts : 0].join('|');
+        if (!force){
+          if (key === en.pubKey){ if (now - en.pubT < 3000) return; }   // unchanged: heartbeat only, keeps the record fresh for claim-staleness checks
+          else if (now - en.pubT < 200) return;                          // moving / fighting: ~5 publishes a second is plenty — mirrors interpolate
+        }
+        en.pubT = now; en.pubKey = key;
+        var payload = {
+          k:en.kind, x:Math.round(en.x * 100) / 100, z:Math.round(en.z * 100) / 100,
+          yaw:Math.round(en.yaw * 1000) / 1000, hp:Math.max(0, Math.ceil(en.hp)),
+          dead:en.dead ? 1 : 0, st:en.state, ref:myNetUid(), tgt:en.tgtUid || '',
+          ks:en.killSeq || 0, kil:en.killerUid || '', cry:en.killCry || 0,
+          lh:en.netLh || null, ts:netServerTs()
+        };
+        try { hubDb.ref('hub/tables/valeEnemies/' + en.id).set(payload).catch(function(){}); } catch(e){}
+      }
+      /* ---- hit events: attacker -> referee ---- */
+      function netSendHit(en, dmg, crit){
+        en.flashT = 0.16; setEnemyFlash(en, 1);   // instant local feedback — the hp drop itself lands when the referee broadcasts it
+        if (!hubDb) return;
+        var hid = myNetUid().slice(0, 8) + '-' + (++enemyNet.hitSeq) + '-' + Date.now().toString(36);
+        enemyNet.processedHits[hid] = 1;   // if I later become this enemy's referee, my own already-sent hit must not re-apply
+        try { hubDb.ref('hub/tables/valeEnemyHits/' + en.id + '/' + hid).set({ d:Math.round(dmg * 100) / 100, c:crit ? 1 : 0, b:myNetUid(), ts:Date.now() }).catch(function(){}); } catch(e){}
+      }
+      function netProcessHits(data){
+        if (!data || typeof data !== 'object') return;
+        for (var i = 0; i < enemies.length; i++){
+          var en = enemies[i];
+          var bucket = data[en.id];
+          if (!bucket || typeof bucket !== 'object') continue;
+          var ids = Object.keys(bucket);
+          for (var j = 0; j < ids.length; j++){
+            var hid = ids[j], hit = bucket[hid];
+            if (!hit || typeof hit !== 'object') continue;
+            if (enemyNet.processedHits[hid]){ if (en.netIsRef && hubDb){ try { hubDb.ref('hub/tables/valeEnemyHits/' + en.id + '/' + hid).remove().catch(function(){}); } catch(e){} } continue; }
+            if (!en.netIsRef) continue;   // only the referee applies hits — everyone else just waits for the broadcast hp
+            enemyNet.processedHits[hid] = 1;
+            if (!en.dead && typeof hit.d === 'number' && isFinite(hit.d)) applyEnemyDamage(en, hit.d, !!hit.c, hit.b || '');
+            if (hubDb){ try { hubDb.ref('hub/tables/valeEnemyHits/' + en.id + '/' + hid).remove().catch(function(){}); } catch(e){} }   // consumed — the referee cleans the event up
+          }
+        }
+        var n = Object.keys(enemyNet.processedHits).length;
+        if (n > 600){ var keep = {}; Object.keys(enemyNet.processedHits).slice(-200).forEach(function(k){ keep[k] = 1; }); enemyNet.processedHits = keep; }
+      }
+      /* ---- damage events: enemy referee -> remote victim ---- */
+      function netSendPlayerHit(uid, dmg, fromId){
+        if (!uid || uid === myNetUid()){ damagePlayer(dmg); return; }
+        if (!hubDb) return;
+        var eid = myNetUid().slice(0, 8) + '-p' + (++enemyNet.hitSeq) + '-' + Date.now().toString(36);
+        enemyNet.processedPHits[eid] = 1;
+        try { hubDb.ref('hub/tables/valePlayerHits/' + uid + '/' + eid).set({ d:Math.round(dmg * 100) / 100, f:fromId || '', ts:Date.now() }).catch(function(){}); } catch(e){}
+      }
+      function hitEnemyTarget(en, dmg){
+        /* an enemy in a shared world may be fighting a player who is
+           NOT the local one — its referee routes the damage to that
+           player's own client instead of hurting whoever referees */
+        if (enemySharedActive() && en.tgtUid && en.tgtUid !== myNetUid()) netSendPlayerHit(en.tgtUid, dmg, en.id);
+        else damagePlayer(dmg);
+      }
+      function netApplyMyPlayerHits(data){
+        if (!data || typeof data !== 'object') return;
+        Object.keys(data).forEach(function(eid){
+          var hit = data[eid];
+          if (hubDb){ try { hubDb.ref('hub/tables/valePlayerHits/' + myNetUid() + '/' + eid).remove().catch(function(){}); } catch(e){} }
+          if (!hit || typeof hit !== 'object' || enemyNet.processedPHits[eid]) return;
+          enemyNet.processedPHits[eid] = 1;
+          if (typeof hit.d === 'number' && isFinite(hit.d) && hit.d > 0) damagePlayer(hit.d);   // damagePlayer itself no-ops outside Play / while dead
+        });
+        var n = Object.keys(enemyNet.processedPHits).length;
+        if (n > 400){ var keep = {}; Object.keys(enemyNet.processedPHits).slice(-150).forEach(function(k){ keep[k] = 1; }); enemyNet.processedPHits = keep; }
+      }
+      /* ---- shot broadcasts: everyone sees every attack fly ---- */
+      function netBroadcastShot(rec){
+        if (!enemySharedActive() || !hubDb) return;
+        var sid = myNetUid().slice(0, 8) + '-s' + (++enemyNet.hitSeq) + '-' + Date.now().toString(36);
+        enemyNet.seenShots[sid] = 1;
+        rec.b = myNetUid(); rec.ts = Date.now();
+        try { hubDb.ref('hub/tables/valeEnemyShots/' + sid).set(rec).catch(function(){}); } catch(e){}
+      }
+      function netBroadcastEnemyShot(en, kind, sx, sy, sz, tx, tz, tgtUid){
+        netBroadcastShot({ k:kind, en:en.id, sx:Math.round(sx * 100) / 100, sy:Math.round(sy * 100) / 100, sz:Math.round(sz * 100) / 100, tx:Math.round(tx * 100) / 100, tz:Math.round(tz * 100) / 100, tgt:tgtUid || '' });
+      }
+      function netBroadcastArrow(en, bp){
+        if (!enemySharedActive()) return;
+        netBroadcastShot({ k:'arrow', en:en.id, sx:Math.round(bp.x * 100) / 100, sy:Math.round(bp.y * 100) / 100, sz:Math.round(bp.z * 100) / 100, tx:Math.round(en.x * 100) / 100, tz:Math.round(en.z * 100) / 100, ty:Math.round((en.group.position.y + 1.0) * 100) / 100, tgt:'' });
+      }
+      function netApplyShots(data){
+        if (!data || typeof data !== 'object') return;
+        var now = Date.now();
+        Object.keys(data).forEach(function(sid){
+          var s = data[sid];
+          if (!s || typeof s !== 'object') return;
+          if (typeof s.ts === 'number' && now - s.ts > 15000 && hubDb){ try { hubDb.ref('hub/tables/valeEnemyShots/' + sid).remove().catch(function(){}); } catch(e){} }   // stale shot litter — anyone may sweep it
+          if (enemyNet.seenShots[sid] || s.b === myNetUid()) return;
+          enemyNet.seenShots[sid] = 1;
+          if (typeof s.ts !== 'number' || now - s.ts > 4000) return;   // a shot is only worth drawing while it would still be in flight
+          if (typeof s.sx !== 'number' || typeof s.tx !== 'number') return;
+          var isBlast = s.k === 'blast', isArrow = s.k === 'arrow';
+          var m = isArrow ? buildArrowMesh() : isBlast ? buildBlastShot() : buildSpearShot();
+          var ty = (typeof s.ty === 'number') ? s.ty : surfaceH(s.tx, s.tz) + 1.05;
+          var sy = (typeof s.sy === 'number') ? s.sy : surfaceH(s.sx, s.sz) + 1.6;
+          var dist = Math.hypot(s.tx - s.sx, s.tz - s.sz);
+          var speed = isArrow ? 42 : isBlast ? 16 : 25;
+          enemyShots.push({ m:m, t:0, dur:Math.max(0.14, dist / speed), sx:s.sx, sy:sy, sz:s.sz, tx:s.tx, ty:ty, tz:s.tz, arc:isArrow ? 0.3 : isBlast ? 0.25 : 0.9, dmg:0, kind:isArrow ? 'arrow' : isBlast ? 'blast' : 'spear', homing:false, visualOnly:true, tgtUid:null });
+          m.position.set(s.sx, sy, s.sz);
+          scene.add(m);
+          if (s.en){ for (var i = 0; i < enemies.length; i++) if (enemies[i].id === s.en) enemies[i].castT = 0.35; }   // the shooter's throw animation plays on every screen
+        });
+        var n = Object.keys(enemyNet.seenShots).length;
+        if (n > 500){ var keep = {}; Object.keys(enemyNet.seenShots).slice(-200).forEach(function(k){ keep[k] = 1; }); enemyNet.seenShots = keep; }
+      }
+      /* ---- snapshot apply: the shared state lands on local enemies ---- */
+      function netMirrorDead(en){
+        en.hp = 0; en.dead = true; en.deadT = 0; en.state = 'dead';
+        if (distTo(en) < 34) sfxKill();
+        if (targetEnemy === en){ autoAttack = false; refreshTargetFrame(); }
+        awardKillIfMine(en);
+      }
+      function netMirrorRespawn(en, rec){
+        en.dead = false; en.deadT = 0; en.state = rec.st || 'idle';
+        en.hp = rec.hp; en.fall = 0; en.fade = 1;
+        en.x = rec.x; en.z = rec.z; en.netTx = rec.x; en.netTz = rec.z; en.netYaw = rec.yaw || 0; en.yaw = en.netYaw;
+        en.flashT = 0; if (en.fmats) setEnemyFlash(en, 0);
+        if (en.mats) for (var i = 0; i < en.mats.length; i++) en.mats[i].opacity = 1;
+        en.group.rotation.z = 0;
+        en.group.visible = true;
+        en.group.position.set(en.x, surfaceH(en.x, en.z), en.z);
+      }
+      function netApplyEnemySnapshot(data){
+        if (!enemyNet.on) return;
+        data = data || {};
+        netPlayersUpdate();
+        var now = Date.now(), myUid = myNetUid();
+        for (var i = 0; i < enemies.length; i++){
+          var en = enemies[i], rec = data[en.id];
+          if (!rec || typeof rec !== 'object') continue;
+          if (rec.k && rec.k !== en.kind) continue;   // spawn-order skew between client versions — never mirror a record onto the wrong body
+          if (typeof rec.x !== 'number' || typeof rec.z !== 'number') continue;
+          en.netSeenAt = now; en.netRefUid = rec.ref || null;
+          if (en.netIsRef){
+            if (rec.ref === myUid) continue;   // my own record echoing back — I am the authority, nothing to apply
+            /* Another client claims this enemy. Yield only when the
+               claimant is actually on top of it (nearer than me) or I
+               have wandered far off — otherwise my next publish
+               reasserts me, and the nearer referee wins the tie. */
+            var cPos = rec.ref ? enemyNet.players[rec.ref] : null;
+            var myD = Math.hypot(player.position.x - en.x, player.position.z - en.z);
+            var cD = cPos ? Math.hypot(cPos.x - en.x, cPos.z - en.z) : 999;
+            if (!(cD < myD + 2 || myD > 48)) continue;
+            en.netIsRef = false;
+          }
+          /* MIRROR: position target, hp, last-hit, death, respawn */
+          var first = !en.netSeenOnce;
+          en.netSeenOnce = true;
+          en.netTx = rec.x; en.netTz = rec.z; en.netYaw = rec.yaw || 0;
+          if (first){ en.x = rec.x; en.z = rec.z; en.yaw = en.netYaw; en.group.position.set(en.x, surfaceH(en.x, en.z), en.z); }   // late joiner: snap straight onto the enemy as it currently stands
+          if (rec.dead && !en.dead){
+            en.killSeq = rec.ks || 0; en.killerUid = rec.kil || ''; en.killCry = rec.cry || 0;
+            netMirrorDead(en);
+          } else if (!rec.dead && en.dead){
+            en.killSeq = Math.max(en.killSeq || 0, rec.ks || 0);
+            netMirrorRespawn(en, rec);
+          } else if (!rec.dead){
+            if (typeof rec.hp === 'number' && Math.ceil(en.hp) !== rec.hp){
+              en.hp = rec.hp;
+              if (targetEnemy === en) refreshTargetFrame();
+            }
+            if (rec.lh && rec.lh.ts && rec.lh.ts !== en.netLhSeen){
+              en.netLhSeen = rec.lh.ts;
+              en.flashT = 0.16; setEnemyFlash(en, 1);
+              spawnFCT(en.x, en.group.position.y + en.plateH + 0.25, en.z, String(rec.lh.d || ''), rec.lh.c ? 'crit' : '');
+              if (rec.lh.b === myUid) sfxHit(!!rec.lh.c);
+            }
+          }
+        }
+      }
+      /* ---- referee claims + publishing, ticked from updateCombat ---- */
+      function netTickEnemies(dt){
+        if (!enemySharedActive() || mode !== 'play') return;
+        for (var pi = 0; pi < enemies.length; pi++) if (enemies[pi].netIsRef) netPublishEnemy(enemies[pi], false);
+        enemyNet.tickT += dt;
+        if (enemyNet.tickT < 0.25) return;
+        enemyNet.tickT = 0;
+        netPlayersUpdate();
+        var now = Date.now(), myUid = myNetUid();
+        if (now - enemyNet.startT < 2500) return;   // just joined: read the world as it stands before claiming anything — the first snapshot IS the current state of every enemy
+        for (var i = 0; i < enemies.length; i++){
+          var en = enemies[i];
+          if (en.netIsRef) continue;
+          var age = en.netSeenAt ? now - en.netSeenAt : 1e9;
+          var claim = false;
+          if (age > 8000) claim = true;   // no fresh referee record at all — the enemy needs a referee, and it might as well be me
+          else if (en.netRefUid && !enemyNet.players[en.netRefUid] && age > 4000) claim = true;   // its referee has left the world
+          else if (en.netRefUid && enemyNet.players[en.netRefUid]){
+            var nd = netNearestPlayer(en.x, en.z);
+            if (nd && nd.uid === myUid){
+              var rp = enemyNet.players[en.netRefUid];
+              if (Math.hypot(rp.x - en.x, rp.z - en.z) > nd.d + 12 && age > 2000) claim = true;   // I am the one fighting it and its referee is far away — take over
+            }
+          }
+          if (claim){ en.netIsRef = true; en.netRefUid = myUid; netPublishEnemy(en, true); }
+        }
+      }
+      /* Mirror-mode gait: a mirrored enemy still walks — its legs
+         swing from its mirrored movement, exactly like the referee's
+         own gait pass, but no AI ever runs for it here. */
+      function netMirrorGait(en, dt){
+        if (!en.legs) return;
+        var mvx = en.x - en.lx, mvz = en.z - en.lz;
+        var spd = dt > 0 ? Math.hypot(mvx, mvz) / dt : 0;
+        en.lx = en.x; en.lz = en.z;
+        en.gait += (0.85 + Math.min(spd, 6) * 2.4) * dt;
+        var wantAmp = Math.max(0.16, Math.min(1, spd / 2.2)) * 0.55;
+        en.legAmp += (wantAmp - en.legAmp) * Math.min(1, dt * 8);
+        for (var li = 0; li < en.legs.length; li++){
+          var ph = en.gait + ((li === 0 || li === 3) ? 0 : Math.PI);
+          en.legs[li].rotation.x = Math.sin(ph) * en.legAmp;
+        }
+        if (en.castT > 0){
+          var castK = Math.sin(Math.min(1, Math.max(0, en.castT / 0.35)) * Math.PI);
+          if (en.arms){ en.arms[0].rotation.x = -castK * 0.6; en.arms[1].rotation.x = -castK * 1.5; }
+          if (en.kind === 'goblin' && en.legs.length > 3) en.legs[3].rotation.x = -castK * 1.6;
+        } else if (en.arms){ en.arms[0].rotation.x = 0; en.arms[1].rotation.x = 0; }
+      }
+      /* ---- session wiring ---- */
+      function startEnemySync(){
+        if (enemyNet.started || !hubDb || !hubUid) return;
+        enemyNet.started = true; enemyNet.on = true; enemyNet.startT = Date.now();
+        try {
+          hubDb.ref('hub/tables/valeEnemies').on('value', function(snap){ netApplyEnemySnapshot(snap.val() || {}); }, function(){ /* a refused / dropped enemy listener is not the end of sync — the REST poll below feeds the same snapshot handler */ });
+          hubDb.ref('hub/tables/valeEnemyHits').on('value', function(snap){ netProcessHits(snap.val() || {}); }, function(){});
+          hubDb.ref('hub/tables/valeEnemyShots').on('value', function(snap){ netApplyShots(snap.val() || {}); }, function(){});
+          hubDb.ref('hub/tables/valePlayerHits/' + hubUid).on('value', function(snap){ netApplyMyPlayerHits(snap.val() || {}); }, function(){});
+        } catch(e){ netEnemyFallback(); return; }
+        netPollEnemiesOnce();
+        if (!enemyNet.pollTimer) enemyNet.pollTimer = setInterval(netPollEnemiesOnce, 3500);
+      }
+      function netEnemyFallback(){
+        /* the enemy channel refused us: fall back to the old
+           per-client enemies rather than leaving mirrored enemies
+           frozen — every enemy becomes locally refereed again */
+        enemyNet.on = false;
+        for (var i = 0; i < enemies.length; i++) enemies[i].netIsRef = true;
+      }
+      function stopEnemySync(){
+        if (enemyNet.pollTimer){ clearInterval(enemyNet.pollTimer); enemyNet.pollTimer = null; }
+        if (hubDb){
+          try { hubDb.ref('hub/tables/valeEnemies').off(); } catch(e){}
+          try { hubDb.ref('hub/tables/valeEnemyHits').off(); } catch(e){}
+          try { hubDb.ref('hub/tables/valeEnemyShots').off(); } catch(e){}
+          try { if (hubUid) hubDb.ref('hub/tables/valePlayerHits/' + hubUid).off(); } catch(e){}
+        }
+        enemyNet.started = false; enemyNet.on = false;
+        for (var i = 0; i < enemies.length; i++) enemies[i].netIsRef = true;   // back to solo rules
+      }
+      /* REST POLL — the same three state nodes over plain HTTPS,
+         feeding the same handlers as the SDK listeners, so enemy
+         sync survives embeds where the SDK socket is unreliable
+         (the vale3d player channel needed exactly this). Error-shaped
+         replies are skipped, never treated as an empty world. Shots
+         are excluded on purpose: they are 4-second ephemera and the
+         live listener is their feed. */
+      function netPollEnemiesOnce(){
+        if (!enemyNet.started || typeof fetch !== 'function') return;
+        function get(path, fn){
+          fetch(FB_CFG.databaseURL + path + '.json', { cache:'no-store' }).then(function(r){ return r && r.ok ? r.json() : null; }).then(function(d){
+            if (d && typeof d === 'object' && typeof d.error === 'string') return;
+            if (d) fn(d);
+          }).catch(function(){});
+        }
+        get('/hub/tables/valeEnemies', netApplyEnemySnapshot);
+        get('/hub/tables/valeEnemyHits', netProcessHits);
+        if (hubUid) get('/hub/tables/valePlayerHits/' + hubUid, netApplyMyPlayerHits);
       }
       /* ---- QI's bow: ALWAYS with him, and REBUILT at his current
          tier (buildBowVisual / buildHeldBow) whenever the tier
@@ -8399,6 +8825,7 @@ body.inworld #chatDock{display:flex}
         spawnFlash(bp);
         var d = distTo(en);
         projectiles.push({ m:m, trail:trail, hist:[bp.x, bp.y, bp.z], target:en, t:0, dur:Math.max(0.16, Math.min(0.75, d / 42)), sx:bp.x, sy:bp.y, sz:bp.z, arc:0.35 + d * 0.012, dmg:(11 + (playerLevel - 1) * 2) + BOW_TIERS[bowTier].dmg + Math.random()*7, crit:Math.random() < 0.12 });   // base + level + the bow tier's damage (tier + 1, from the BOW_TIERS table)
+        netBroadcastArrow(en, bp);   // SHARED: every other client sees this arrow fly at the same enemy (no-op offline)
       }
       /* ---- arrow visibility: glowing trail ribbon + release flash ----
          Each loose drags a short additive light ribbon behind it: a
@@ -8491,7 +8918,7 @@ body.inworld #chatDock{display:flex}
         player.position.set(0, surfaceH(0, -38), -38);
         player.rotation.y = Math.PI;
         camYaw = 0; camSnap = true; velX = 0; velZ = 0; jumpY = 0; airborne = false;
-        for (var i=0;i<enemies.length;i++){ if (enemies[i].kind !== 'dummy' && !enemies[i].dead) enemies[i].state = 'return'; }
+        for (var i=0;i<enemies.length;i++){ if (enemies[i].kind !== 'dummy' && !enemies[i].dead && (!enemySharedActive() || enemies[i].netIsRef)) enemies[i].state = 'return'; }
         showBanner('You have been restored at the Vale gate.', 2400);
         updatePlayerFrame();
       }
@@ -8749,6 +9176,7 @@ body.inworld #chatDock{display:flex}
         if (en.mats) for (var i=0;i<en.mats.length;i++) en.mats[i].opacity = 1;
         en.group.visible = true;
         en.group.position.set(en.x, surfaceH(en.x, en.z), en.z);
+        if (enemySharedActive() && en.netIsRef) netPublishEnemy(en, true);   // SHARED: a referee's respawn is broadcast at once — every mirror revives with it
       }
       /* ---- TREES ARE SOLID FOR ENEMIES (Jonathan's stuck-wolf fix) ----
          A wolf was found stuck in a tree: enemies moved in straight
@@ -8816,10 +9244,26 @@ body.inworld #chatDock{display:flex}
               if (en.mats) for (var i=0;i<en.mats.length;i++) en.mats[i].opacity = en.fade;
               if (en.fade <= 0) g.visible = false;
             }
-            if (en.deadT > 20) resetEnemy(en);
+            if (en.deadT > 20 && (!enemySharedActive() || en.netIsRef)) resetEnemy(en);   // SHARED: only the referee respawns it — mirrors wait for the shared record to say alive again
           } else if (en.deadT > 6){
-            resetEnemy(en);
+            if (!enemySharedActive() || en.netIsRef) resetEnemy(en);
           }
+          return;
+        }
+        if (enemySharedActive() && !en.netIsRef){
+          /* MIRROR (SHARED ENEMIES): another client referees this
+             enemy — no AI runs here at all. The body eases onto the
+             referee's published position / facing, hp and death have
+             already been mirrored by the snapshot, and the gait pass
+             animates the mirrored movement so it walks on every
+             screen, not just its referee's. */
+          var mk = Math.min(1, dt * 7);
+          en.x += (en.netTx - en.x) * mk;
+          en.z += (en.netTz - en.z) * mk;
+          en.yaw += wrapAng(en.netYaw - en.yaw) * Math.min(1, dt * 9);
+          g.position.set(en.x, surfaceH(en.x, en.z), en.z);
+          g.rotation.y = en.yaw;
+          netMirrorGait(en, dt);
           return;
         }
         if (en.kind === 'dummy'){
@@ -8829,7 +9273,19 @@ body.inworld #chatDock{display:flex}
           }
           return;
         }
-        var pdx = player.position.x - en.x, pdz = player.position.z - en.z;
+        /* SHARED TARGET: a refereed enemy fights the NEAREST live
+           player in the world (from the vale3d channel), not just
+           the player on this screen — so a goblin chasing your
+           friend really is chasing your friend on your screen too.
+           Solo, the nearest player is always you, exactly as before. */
+        var tpX = player.position.x, tpZ = player.position.z, tpDead = playerDead;
+        if (enemySharedActive()){
+          var nt = netNearestPlayer(en.x, en.z);
+          if (nt){ en.tgtUid = nt.uid; tpX = nt.x; tpZ = nt.z; tpDead = nt.uid === myNetUid() ? playerDead : false; }
+          else en.tgtUid = null;
+        } else en.tgtUid = myNetUid();
+        en.tgtX = tpX; en.tgtZ = tpZ;
+        var pdx = tpX - en.x, pdz = tpZ - en.z;
         var pd = Math.hypot(pdx, pdz);
         var sd = Math.hypot(en.x - en.sx, en.z - en.sz);
         if (en.state !== 'return' && sd > 21){ en.state = 'return'; en.evading = true; }
@@ -8838,7 +9294,7 @@ body.inworld #chatDock{display:flex}
           if (rd < 0.6){ en.state = 'idle'; en.evading = false; en.hp = en.maxHp; }
           else { var stp0 = steerAroundTrees(en, rdx/rd * 4.3 * dt, rdz/rd * 4.3 * dt); en.x += stp0[0]; en.z += stp0[1]; en.yaw = Math.atan2(rdx, rdz); }
         } else if (en.state === 'idle'){
-          if (!playerDead && pd < (en.kind === 'guardian' ? 30 : (en.ranged || en.kind === 'goblin') ? 21 : 9.5)) en.state = 'chase';   // ranged fighters spot QI from much further off — forest guardians furthest of all, so their longer-range blasts actually come into play
+          if (!tpDead && pd < (en.kind === 'guardian' ? 30 : (en.ranged || en.kind === 'goblin') ? 21 : 9.5)) en.state = 'chase';   // ranged fighters spot QI from much further off — forest guardians furthest of all, so their longer-range blasts actually come into play
           en.wanderT -= dt;
           if (en.wanderT <= 0){
             en.wanderT = 2.5 + Math.random()*3.5;
@@ -8849,7 +9305,7 @@ body.inworld #chatDock{display:flex}
           var wdx = en.tx - en.x, wdz = en.tz - en.z, wd = Math.hypot(wdx, wdz);
           if (wd > 0.4){ var stp1 = steerAroundTrees(en, wdx/wd * 0.85 * dt, wdz/wd * 0.85 * dt); en.x += stp1[0]; en.z += stp1[1]; en.yaw = Math.atan2(wdx, wdz); }
         } else {
-          if (playerDead){ en.state = 'return'; }
+          if (tpDead){ en.state = 'return'; }
           else if (en.ranged || en.kind === 'goblin'){
             /* RANGED FIGHTERS (Jonathan's orders): forest guardians
                hurl FOREST BLASTS and goblins THROW THEIR SPEARS.
@@ -8859,7 +9315,7 @@ body.inworld #chatDock{display:flex}
                pulls them in closer instead of firing through walls.
                A goblin cornered point-blank still swings in melee. */
             en.yaw = Math.atan2(pdx, pdz);
-            var shotBlocked = losBlocked(en.x, en.z, player.position.x, player.position.z);
+            var shotBlocked = losBlocked(en.x, en.z, tpX, tpZ);
             if (pd > (en.kind === 'guardian' ? 27 : 19) || (shotBlocked && pd > 4)){   // guardians open fire from ~27 out (their blasts travel further now); goblins still close to ~19
               en.state = 'chase';
               var rsp = en.ranged ? 2.7 : 3.5;
@@ -8872,7 +9328,7 @@ body.inworld #chatDock{display:flex}
               en.swingT -= dt;
               if (en.swingT <= 0){
                 en.swingT = 1.7;
-                damagePlayer(en.dmg[0] + Math.random() * (en.dmg[1] - en.dmg[0]));
+                hitEnemyTarget(en, en.dmg[0] + Math.random() * (en.dmg[1] - en.dmg[0]));   // SHARED: routes to the player this goblin is actually fighting, local or remote
               }
             } else {
               en.state = 'attack';
@@ -8893,7 +9349,7 @@ body.inworld #chatDock{display:flex}
             en.swingT -= dt;
             if (en.swingT <= 0){
               en.swingT = 1.7;
-              damagePlayer(en.dmg[0] + Math.random() * (en.dmg[1] - en.dmg[0]));
+              hitEnemyTarget(en, en.dmg[0] + Math.random() * (en.dmg[1] - en.dmg[0]));   // SHARED: routes to the player this enemy is actually fighting, local or remote
             }
           }
         }
@@ -9076,6 +9532,7 @@ body.inworld #chatDock{display:flex}
           else { fl3.m.scale.setScalar(0.5 + fp3 * 1.7); fl3.m.material.opacity = 0.9 * (1 - fp3); }
         }
         updateEnemyShots(dt);   // forest blasts + thrown spears in flight
+        netTickEnemies(dt);   // SHARED ENEMIES: referee claims + state publishing (no-op offline / solo)
         for (var i2 = 0; i2 < enemies.length; i2++) updateEnemy(enemies[i2], dt, t);
         /* ---- separation: no two enemies ever occupy the same spot ----
            Every pair involving a wolf keeps 2.2 units of personal space
@@ -9096,14 +9553,14 @@ body.inworld #chatDock{display:flex}
             if (sdd < 0.001){ var sang = si * 2.39 + sj * 1.71; sdx = Math.cos(sang); sdz = Math.sin(sang); sdd = 1; }
             var spush = (MIN_SEP - sdd) / ((ea.kind !== 'dummy' && eb.kind !== 'dummy') ? 2 : 1);
             var sux = sdx / sdd, suz = sdz / sdd;
-            if (ea.kind !== 'dummy'){ ea.x -= sux * spush; ea.z -= suz * spush; ea.group.position.set(ea.x, surfaceH(ea.x, ea.z), ea.z); }
-            if (eb.kind !== 'dummy'){ eb.x += sux * spush; eb.z += suz * spush; eb.group.position.set(eb.x, surfaceH(eb.x, eb.z), eb.z); }
+            if (ea.kind !== 'dummy' && (!enemySharedActive() || ea.netIsRef)){ ea.x -= sux * spush; ea.z -= suz * spush; ea.group.position.set(ea.x, surfaceH(ea.x, ea.z), ea.z); }   // SHARED: a mirrored enemy is never shoved locally — its referee owns its position
+            if (eb.kind !== 'dummy' && (!enemySharedActive() || eb.netIsRef)){ eb.x += sux * spush; eb.z += suz * spush; eb.group.position.set(eb.x, surfaceH(eb.x, eb.z), eb.z); }
           }
         }
         /* separation shoves obey the same solids — nobody gets pushed
            through a building either, or left inside a tree */
         for (var rsi = 0; rsi < enemies.length; rsi++){
-          var re = enemies[rsi]; if (re.dead || re.kind === 'dummy') continue;
+          var re = enemies[rsi]; if (re.dead || re.kind === 'dummy' || (enemySharedActive() && !re.netIsRef)) continue;
           var rox = re.x, roz = re.z;
           resolveSolidPos(re, re.radius);
           pushOutOfTrees(re);
@@ -9519,6 +9976,7 @@ body.inworld #chatDock{display:flex}
         };
         write(); if(hubTimer) clearInterval(hubTimer); hubTimer=setInterval(write,3000);
         startValeSync();
+        startEnemySync();   // SHARED ENEMIES: the enemy channel rides the same session (idempotent)
         window.__hubDisconnect=function(){ stopSync(); };
         setConn('● Online as '+myDisplayName()+' — live in Quantum Vale. Other players appear here in 3D — accounts and guests alike.');
         listenPresence();
@@ -9614,6 +10072,7 @@ body.inworld #chatDock{display:flex}
         if(valeTimer) clearInterval(valeTimer); valeTimer=null;
         if(valePollTimer) clearInterval(valePollTimer); valePollTimer=null; valeUid=null;
         if(valeSweepTimer) clearInterval(valeSweepTimer); valeSweepTimer=null;
+        stopEnemySync();   // SHARED ENEMIES: detach the enemy channel and return every enemy to local refereeing — whoever is still in the world claims them as my records go stale
         voiceLeave();   // VOICE: leaving the session always leaves the voice room and stops the mic (hoisted declaration)
         if(hubRef){ try{ var hrp = hubRef.remove(); if (hrp && hrp.catch) hrp.catch(function(){}); }catch(e){} hubRef=null; }
         if(valeRef){ try{ var vrp = valeRef.remove(); if (vrp && vrp.catch) vrp.catch(function(){}); }catch(e){} valeRef=null; }
