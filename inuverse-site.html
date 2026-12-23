@@ -317,6 +317,12 @@ p.txt{font-size:12px;line-height:1.45}
 .tplay{flex:1;text-align:center;font-weight:900;font-size:10.5px;color:#fff;background:var(--grad);padding:6px 4px;border-radius:999px;box-shadow:0 4px 16px #2563eb55;white-space:nowrap;overflow:hidden}
 .icobtn{flex:none;width:25px;height:25px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--text);font-size:11px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;padding:0}
 .icobtn:hover{border-color:var(--cyan);box-shadow:0 0 14px #38bdf855}
+/* per-song like (Jonathan 2026-12-22): pill to the right of the link button; same Firestore likes as radio.html */
+.srow .likebtn{flex:none;display:inline-flex;align-items:center;gap:4px;height:25px;padding:0 8px;border-radius:999px;border:1px solid rgba(125,180,255,.18);background:rgba(255,255,255,.05);color:var(--muted);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer}
+.srow .likebtn:hover{border-color:var(--cyan);box-shadow:0 0 14px #38bdf855}
+.srow .likebtn:active{transform:scale(.92)}
+.srow .likebtn .lheart{font-size:12px;line-height:1}
+.srow .likebtn.liked{color:var(--text);border-color:rgba(244,114,182,.45)}
 /* comics: vertical, WHOLE cover (real covers 628x942 = 2:3), contain, no crop */
 #comicGrid{grid-template-columns:repeat(3,1fr)}
 .comiccard>a{display:block;background:#050a24;border-radius:8px}
@@ -1003,9 +1009,38 @@ function show(i,play){
   if(play){audioWantPlay=true;audio.play().catch(()=>{})}
   msSync();
 }
+/* ---------- per-song likes (Jonathan 2026-12-22): same Firestore docs as
+   radio.html — collection "likes", doc "music-<slug>", so a like here is the
+   same like on the radio page. Fails quietly (heart, no count) if Firestore
+   can't be reached. The control is a <span role=button> because playlist
+   rows are <button> elements, which cannot contain a real button.
+   Firestore comes from the page's existing fb() loader above. */
+var fsDb=null, fsMod=null, fsPromise=null;
+var likeState={}, memLiked={}, likeBtns={}, likeBusy={}, likeLoadStarted=false;
+SONGS.forEach(function(s){ likeState[s[0]]={count:null, liked:lsLiked(s[0])}; });
+function lsLiked(slug){ try{ return window.localStorage.getItem("qi-liked-music-"+slug)==="1"; }catch(e){ return !!memLiked[slug]; } }
+function lsSetLiked(slug,on){ memLiked[slug]=on; try{ if(on) window.localStorage.setItem("qi-liked-music-"+slug,"1"); else window.localStorage.removeItem("qi-liked-music-"+slug); }catch(e){} }
+function ensureFs(){ if(fsDb) return Promise.resolve(true); if(fsPromise) return fsPromise;
+  fsPromise=fb().then(function(h){ fsMod=h.f; fsDb=h.db; return true; }).catch(function(){ return false; });
+  return fsPromise; }
+function paintLike(slug){ var st=likeState[slug]; if(!st) return; (likeBtns[slug]||[]).forEach(function(btn){ btn.classList.toggle("liked",!!st.liked); btn.setAttribute("aria-pressed", st.liked?"true":"false"); btn.querySelector(".lheart").textContent=st.liked?"\u2764\uFE0F":"\u{1F90D}"; btn.querySelector(".lcount").textContent=st.count===null?"":st.count; }); }
+function loadLikeCounts(){ ensureFs().then(function(ok){ if(!ok) return; SONGS.forEach(function(s){ fsMod.getDoc(fsMod.doc(fsDb,"likes","music-"+s[0])).then(function(snap){ likeState[s[0]].count=snap.exists()?(snap.data().count||0):0; paintLike(s[0]); }).catch(function(){}); }); }); }
+function toggleLike(slug){ if(likeBusy[slug]) return; likeBusy[slug]=true;
+  ensureFs().then(function(ok){ if(!ok){ delete likeBusy[slug]; return; }
+    var g="music-"+slug, st=likeState[slug], delta=st.liked?-1:1, ref=fsMod.doc(fsDb,"likes",g);
+    var write=fsMod.updateDoc(ref,{count:fsMod.increment(delta)}).catch(function(e){ return fsMod.getDoc(ref).then(function(snap){ if(snap.exists()||delta<0) throw e; return fsMod.setDoc(ref,{game:g,count:0}).then(function(){ return fsMod.updateDoc(ref,{count:fsMod.increment(delta)}); }); }); });
+    write.then(function(){ st.count=Math.max(0,(st.count||0)+delta); st.liked=!st.liked; lsSetLiked(slug,st.liked); paintLike(slug); }).catch(function(){}).then(function(){ delete likeBusy[slug]; });
+  }); }
+function makeLikeBtn(slug,title){ var b=document.createElement('span'); b.className='likebtn'; b.setAttribute('role','button'); b.setAttribute('tabindex','0'); b.setAttribute('aria-label','Like '+title); b.setAttribute('aria-pressed','false'); b.innerHTML='<span class="lheart">\u{1F90D}</span><span class="lcount"></span>';
+  b.addEventListener('click',function(e){ e.stopPropagation(); toggleLike(slug); });
+  b.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); toggleLike(slug); } });
+  (likeBtns[slug]=likeBtns[slug]||[]).push(b); paintLike(slug);
+  if(!likeLoadStarted){ likeLoadStarted=true; setTimeout(loadLikeCounts,0); }
+  return b; }
 function srow(s){
   const b=document.createElement('button');b.className='srow';b.type='button';b.dataset.slug=s[0];
   b.innerHTML='<img loading="lazy" src="'+cover(s)+'" alt=""><span class="t"><b>'+esc(s[1])+'</b><i>'+esc(s[2])+' · '+esc(s[3])+'</i></span><span class="d">'+esc(s[4])+'</span>';
+  b.appendChild(makeLikeBtn(s[0],s[1]));
   b.onclick=()=>{ if(artist!==s[2]){artist=s[2];setQueue();paintTabs();paintSongs()}
     const i=queue.findIndex(x=>x[0]===s[0]);
     if(audio.dataset.slug===s[0]&&!audio.paused){audio.pause()}else show(i,true) };
@@ -1018,6 +1053,7 @@ function trackCard(x,embedded){
    +'<span class="t"><b>'+esc(x[1])+'</b><i>'+esc(x[2])+' · '+esc(x[3])+'</i></span><span class="d">'+esc(x[4])+'</span>'
    +'<a class="icobtn" title="Download MP3" aria-label="Download '+esc(x[1])+'" href="'+esc(x[5])+'" download="'+esc(x[1])+'.mp3">⬇</a>'
    +'<button class="icobtn copy-link" type="button" title="Copy link" aria-label="Copy link" data-link="#song-'+x[0]+'">🔗</button>';
+  d.appendChild(makeLikeBtn(x[0],x[1]));
   d.onclick=e=>{ if(e.target.closest('a,button'))return;
     if(artist!==x[2]){artist=x[2];setQueue();paintTabs();paintSongs()}
     const i=queue.findIndex(q=>q[0]===x[0]);
