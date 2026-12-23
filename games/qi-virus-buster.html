@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>QI Virus Buster</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; touch-action:manipulation; }
+  body {
+    font-family:'Segoe UI', system-ui, -apple-system, sans-serif; color:#eaf6ff;
+    background: radial-gradient(1200px 800px at 50% -10%, #123a5e 0%, #0a1e3f 45%, #040918 100%);
+    height:100vh; height:100dvh; overflow:hidden; padding:52px 12px calc(10px + env(safe-area-inset-bottom));
+    text-align:center; position:relative; display:flex; flex-direction:column;
+  }
+  .star { position:fixed; border-radius:50%; background:#fff; opacity:.7; pointer-events:none; z-index:0; animation:tw 2.8s ease-in-out infinite alternate; }
+  @keyframes tw { from{opacity:.15} to{opacity:.85} }
+  .wrap { position:relative; z-index:1; max-width:460px; width:100%; margin:0 auto; flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  h1 { font-size:clamp(22px,5.8vw,32px); letter-spacing:.5px;
+       background:linear-gradient(90deg,#ef4444,#facc15,#3b82f6,#ef4444); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { opacity:.85; margin-top:2px; font-size:13.5px; }
+  .stats { display:flex; gap:8px; justify-content:center; margin:8px 0; flex-wrap:wrap; }
+  .stat { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:4px 12px; min-width:70px; }
+  .stat b { display:block; font-size:17px; color:#ffd964; }
+  .stat span { font-size:11px; text-transform:uppercase; letter-spacing:1px; opacity:.75; }
+  .stat .nextdots { display:flex; gap:5px; justify-content:center; align-items:center; height:21px; }
+  .nextdots i { width:17px; height:17px; border-radius:50%; display:block; box-shadow:inset -2px -3px 0 rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.35); }
+  #stage { position:relative; flex:1 1 auto; min-height:0; width:100%; max-width:420px; margin:0 auto; border-radius:16px; overflow:hidden;
+           display:flex; align-items:center; justify-content:center; background:#050b21;
+           box-shadow:0 10px 34px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.14); }
+  canvas#game { display:block; touch-action:none; }
+  #toast { position:absolute; left:0; right:0; top:38%; text-align:center; font-size:clamp(24px,7vw,38px); font-weight:800;
+           color:#ffd964; text-shadow:0 0 22px rgba(255,217,100,.75), 0 2px 0 rgba(0,0,0,.5); opacity:0; pointer-events:none; z-index:4;
+           transition:opacity .18s ease; letter-spacing:1px; }
+  #toast.show { opacity:1; }
+  .card-overlay { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+                  gap:7px; background:rgba(5,10,30,.88); padding:12px 14px; overflow-y:auto; z-index:5; }
+  .card-overlay > * { flex:none; }
+  .card-overlay.show { display:flex; }
+  @supports (justify-content: safe center) { .card-overlay { justify-content:safe center; } }
+  .card-overlay .big { font-size:clamp(20px,5.6vw,29px); font-weight:800; color:#ffd964; text-shadow:0 0 18px rgba(255,217,100,.6); }
+  .card-overlay .detail { font-size:14px; line-height:1.5; max-width:360px; }
+  .card-overlay .detail b { color:#ffd964; }
+  .card-overlay .keys { font-size:12.5px; line-height:1.55; opacity:.85; }
+  .newbest { font-size:13px; font-weight:800; letter-spacing:1.5px; color:#22c55e; text-transform:uppercase; }
+  #loadStatus { font-size:12.5px; letter-spacing:1px; opacity:.85; min-height:16px; }
+  .controls { margin-top:9px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; align-items:stretch; }
+  button.ctl { font:inherit; font-weight:700; color:#0a1e3f; background:linear-gradient(180deg,#ffd964,#eab308);
+    border:none; border-radius:999px; padding:11px 22px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.4); min-height:44px; }
+  button.ctl.ghost { background:rgba(255,255,255,.1); color:#eaf6ff; border:1px solid rgba(255,255,255,.25); box-shadow:none; }
+  button.ctl:active { transform:scale(.96); }
+  button.ctl:disabled { opacity:.55; cursor:default; }
+  .pad { margin-top:10px; display:flex; gap:8px; justify-content:center; align-items:stretch; }
+  .pad button { font:inherit; font-size:21px; font-weight:800; color:#eaf6ff; background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.3); border-radius:14px; min-width:56px; min-height:54px; padding:8px 10px; cursor:pointer;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  .pad button:active { background:rgba(255,217,100,.35); transform:scale(.95); }
+  .pad button.drop { font-size:14px; letter-spacing:.5px; background:linear-gradient(180deg,#ffd964,#eab308); color:#0a1e3f; border:none; }
+  .howto { margin:9px auto 0; max-width:440px; font-size:12.5px; line-height:1.45; opacity:.78; }
+  @media (max-height:900px) { .howto { display:none; } }
+  @media (max-height:560px) { .sub { display:none; } }
+
+/* ---- leaderboard + like (site integration, same as the other game pages) ---- */
+      #likeBtn { display: inline-flex; gap: 6px; align-items: center; }
+      #likeBtn .heart { font-size: 17px; }
+      .site-bar { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+      .site-bar button { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16px; cursor: pointer;
+        color: #0a1e3f; background: linear-gradient(180deg,#ffd964,#eab308); border: 2px solid #b45309; border-radius: 12px;
+        min-height: 40px; padding: 6px 14px; box-shadow: 0 3px 0 #b45309; }
+      .site-bar button:active { transform: translateY(1px); }
+      .lb-form { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; width: 100%; margin-top: 10px; }
+      .lb-form input { font: inherit; font-size: 15px; color: #eaf6ff; background: rgba(255,255,255,.08);
+        border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 8px 16px; width: 210px; max-width: 72vw; text-align: center; }
+      .lb-form input::placeholder { color: rgba(234,246,255,.6); }
+      .lb-form input:focus-visible { outline: 2px solid #ffd964; outline-offset: 1px; }
+      .lb-form button { border: none; border-radius: 999px; background: linear-gradient(180deg,#ffd964,#eab308); color: #0a1e3f;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1rem; padding: 8px 22px; min-height: 2.5rem; cursor: pointer; }
+      .lb-msg { min-height: 20px; font-size: 14px; color: #ffd964; font-weight: 700; text-align: center; }
+      .lb-msg.err { color: #f87171; } .lb-msg.ok { color: #4ade80; }
+      #overBoard { width: 100%; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+      table.board { width: 100%; max-width: 340px; margin: 4px auto 0; border-collapse: collapse; font-size: 14.5px;
+        color: #eaf6ff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
+      table.board th { text-align: left; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; padding: 7px 10px; }
+      table.board th.r, table.board td.r { text-align: right; }
+      table.board td { padding: 6px 10px; border-top: 1px solid rgba(255,255,255,.25); font-weight: 700; text-align: left; }
+      table.board tr.me td { color: #ffd964; background: rgba(245,166,35,.16); }
+      .board-note { text-align: center; font-size: 14px; opacity: .85; padding: 8px 4px; color: rgba(234,246,255,.6); }
+      #lbPanel { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+        background: rgba(4,2,12,.82); z-index: 60; padding: 16px; }
+      #lbPanel.show { display: flex; }
+      .lb-card { background: #120a33; border: 1px solid rgba(255,255,255,.2); border-radius: 16px; padding: 22px 18px;
+        width: 100%; max-width: 380px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; align-items: center;
+        box-shadow: 0 12px 40px rgba(0,0,0,.6); font-family: "Nunito", system-ui, sans-serif; }
+      .lb-card .lb-title { font-family: "Baloo 2", sans-serif; font-size: 20px; font-weight: 800; color: #ffd23f; }
+      .lb-card table.board { max-width: none; color: #efeaff; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
+      .lb-card table.board td { border-top-color: rgba(255,255,255,.09); }
+      .lb-card table.board tr.me td { color: #ffd23f; background: rgba(245,197,66,.1); }
+      .lb-card .board-note { color: #efeaff; }
+      #lbClose { border: none; border-radius: 999px; background: linear-gradient(180deg,#ffd964,#eab308); color: #0a1e3f; cursor: pointer;
+        font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 1rem; padding: 8px 26px; min-height: 2.5rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💊 QI Virus Buster 💊</h1>
+  <div class="sub">Drop the capsules, line up the colors, bust every sticker virus in the bottle!</div>
+  <div class="stats">
+    <div class="stat"><b id="hudScore">0</b><span>Score</span></div>
+    <div class="stat"><b id="hudLevel">1</b><span>Level</span></div>
+    <div class="stat"><b id="hudVirus">0</b><span>Viruses</span></div>
+    <div class="stat"><b id="hudBest">0</b><span>Best</span></div>
+    <div class="stat"><span style="display:block;margin-bottom:1px">Next</span><div class="nextdots"><i id="nextA"></i><i id="nextB"></i></div></div>
+  </div>
+
+  <div class="site-bar">
+    <button id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
+    <button id="likeBtn" type="button" aria-label="Like this game"><span class="heart">🤍</span><span id="likeCount">–</span></button>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" width="400" height="700"></canvas>
+    <div id="toast"></div>
+
+    <div class="card-overlay show" id="startCard">
+      <div class="big">💊 QI Virus Buster 💊</div>
+      <div class="detail">Two-color <b>capsules</b> drop into the bottle. Steer and spin each one so
+      <b>4 or more halves of one color</b> line up in a row or column — the line clears, and every
+      <b>virus of that color touching the line</b> gets busted. Clear <b>all the viruses</b> to beat the level.
+      Each new level adds more viruses and drops capsules faster. If the stack reaches the neck, the bottle is done!</div>
+      <div class="keys">⬅️ ➡️ move &nbsp;·&nbsp; ⬇️ soft drop &nbsp;·&nbsp; ⬆️ / Space hard drop<br>Z / X spin the capsule &nbsp;·&nbsp; or use the buttons below</div>
+      <button class="ctl" id="startBtn" disabled>▶ Start Busting</button>
+      <div id="loadStatus">LOADING STICKERS…</div>
+    </div>
+
+    <div class="card-overlay" id="overCard">
+      <div class="big">🧫 The Bottle Overflowed!</div>
+      <div class="detail">Score <b id="finalScore">0</b> · Level <b id="finalLevel">1</b><br>
+      Viruses busted <b id="finalBusted">0</b> · Best <b id="finalBest">0</b></div>
+      <div class="newbest" id="newBest" style="display:none">✦ New Best! ✦</div>
+      <form class="lb-form" id="lbForm">
+        <input id="lbName" type="text" maxlength="16" placeholder="Name for the leaderboard" autocomplete="off">
+        <button id="lbSubmit" type="submit">Submit Score</button>
+      </form>
+      <div class="lb-msg" id="lbMsg"></div>
+      <div id="overBoard"></div>
+      <button class="ctl" id="againBtn" type="button">▶ Play Again</button>
+    </div>
+  </div>
+
+  <div class="pad" id="pad">
+    <button id="padLeft" type="button" aria-label="Move left">◀</button>
+    <button id="padRight" type="button" aria-label="Move right">▶</button>
+    <button id="padRot" type="button" aria-label="Rotate capsule">⟳</button>
+    <button id="padDown" type="button" aria-label="Soft drop">▼</button>
+    <button id="padDrop" class="drop" type="button" aria-label="Hard drop">DROP</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctl ghost" id="soundBtn" type="button" aria-label="Toggle sound">🔊 Sound On</button>
+  </div>
+
+  <p class="howto">How to play: capsules fall from the bottle neck in pairs of red, yellow, and blue halves.
+  Land them so 4+ halves of the same color touch in a straight row or column — those halves pop, and any virus
+  wearing that color next to the line is busted too. A busted capsule's other half drops down on its own, so one
+  good drop can set off chain clears worth double, triple, and more. Bust every virus to clear the level — but
+  watch the neck: if a new capsule can't fit into the bottle, it's game over.</p>
+</div>
+
+
+  <div id="lbPanel">
+    <div class="lb-card">
+      <div class="lb-title">🏆 QI Virus Buster Leaderboard</div>
+      <div id="lbPanelBody"><div class="board-note">Loading…</div></div>
+      <button id="lbClose" type="button">Close</button>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+/* No touchend click guard: touch-action:manipulation (set on html,body)
+   already stops double-tap zoom, and a touchend preventDefault can eat
+   the synthesized click of a legitimate tap on some webviews. */
+document.addEventListener('touchstart', function(e){
+  if (e.touches.length > 1) { e.preventDefault(); }
+}, { passive: false });
+document.addEventListener('dblclick', function(e){ e.preventDefault(); }, { passive: false });
+
+function $(id){ return document.getElementById(id); }
+
+/* ================= sticker roster (full 106 pack) ================= */
+var STICKER_IDS = ["wave","gm","gn","lfg","hodl","cool","laugh","love","thumbsup","salute","knight","wizard","astronaut","ramen","coffee","rich","chart","dance","buff","chill","detective","party","king","pirate","ninja","hero","zen","gamer","dj","chef","float","bone","jetpack","rain","hug","mindblown","ok","stop","facepalm","shrug","thinking","silly","dreaming","thumbsdown","clap","pray","fine","run","swim","bath","snow","guitar","sing","book","phone","laptop","jackpot","telescope","fishing","skateboard","bike","racecar","popcorn","pizza","icecream","birthday","gift","trophy","flag","idea","dizzy","sick","firefighter","painter","construction","cowboy","viking","magician","director","robot","alien","ghost","santa","cupid","fortune","beekeeper","mail","boxer","soccer","basketball","baseball","surfer","scuba","parachute","balloon","train","climber","kayak","gardener","photographer","violin","drummer","pumpkin","camper","umbrella","bubbles"];
+
+/* ================= sticker loader =================
+   Same family loader as the other QI games: gate on the load event,
+   a stall watchdog per attempt, retries with backoff, faces baked to
+   offscreen canvases, live loaded count, 8-second failsafe unlock. */
+var FACE = {}; /* id -> baked canvas */
+var IMG = {};  /* id -> loaded Image (fallback draw source) */
+var facesTotal = STICKER_IDS.length;
+var facesSettled = 0;
+var facesBaked = 0;
+var facesReady = false;
+function updateLoadStatus() {
+  var el = $("loadStatus");
+  if (!el) return;
+  el.textContent = facesBaked >= facesTotal
+    ? "STICKERS LOADED ✦ " + facesBaked + "/" + facesTotal
+    : "LOADING STICKERS… " + facesBaked + "/" + facesTotal;
+}
+function finishLoading() {
+  if (facesReady) return;
+  facesReady = true;
+  updateLoadStatus();
+  var btn = $("startBtn");
+  if (btn) btn.disabled = false;
+}
+function settleFace() {
+  facesSettled++;
+  if (facesReady) return;
+  if (facesSettled >= facesTotal) finishLoading();
+  else updateLoadStatus();
+}
+function bakeFace(id, im) {
+  try {
+    var w = 96;
+    var h = Math.max(1, Math.round(w * im.naturalHeight / im.naturalWidth));
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(im, 0, 0, w, h);
+    FACE[id] = c;
+  } catch (e) { /* raw Image stays in IMG[id] as draw source */ }
+}
+var faceSt = {};
+function stFor(id) { return faceSt[id] || (faceSt[id] = { gate: false, ok: false }); }
+function markFaceOk(id, im) {
+  var st = stFor(id);
+  if (st.ok) return;
+  st.ok = true;
+  IMG[id] = im;
+  bakeFace(id, im);
+  if (FACE[id]) facesBaked++;
+  if (!st.gate) { st.gate = true; settleFace(); }
+  updateLoadStatus();
+}
+function loadFace(id, attempt) {
+  var st = stFor(id);
+  if (st.ok) return;
+  var im = new Image();
+  var settled = false;
+  var timer = setTimeout(function () {
+    if (settled) return;
+    settled = true;
+    retryFace(id, attempt);
+  }, 3000);
+  im.onload = function () {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    markFaceOk(id, im);
+  };
+  im.onerror = function () {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    retryFace(id, attempt);
+  };
+  im.src = "../assets/games/virus-buster/" + id + ".webp";
+  if (im.complete && im.naturalWidth) {
+    settled = true;
+    clearTimeout(timer);
+    markFaceOk(id, im);
+  }
+}
+function retryFace(id, attempt) {
+  var st = stFor(id);
+  if (st.ok) return;
+  if (attempt >= 5) {
+    if (!st.gate) { st.gate = true; settleFace(); }
+    setTimeout(function () { loadFace(id, attempt + 1); }, 5000);
+    return;
+  }
+  setTimeout(function () { loadFace(id, attempt + 1); }, 300);
+}
+function loadImages() {
+  STICKER_IDS.forEach(function (id) { loadFace(id, 0); });
+  setTimeout(finishLoading, 8000);
+  updateLoadStatus();
+}
+function randomFace() { return STICKER_IDS[(Math.random() * STICKER_IDS.length) | 0]; }
+
+/* ================= sound effects (WebAudio, generated — no files) ================= */
+var AC = null, soundOn = true;
+function audio() {
+  if (!soundOn) return null;
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  }
+  if (AC.state === "suspended") { AC.resume(); }
+  return AC;
+}
+function tone(freqA, freqB, dur, type, vol, delay) {
+  var ac = audio(); if (!ac) return;
+  var t0 = ac.currentTime + (delay || 0);
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freqA, t0);
+  if (freqB) o.frequency.exponentialRampToValueAtTime(Math.max(30, freqB), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function noiseBurst(dur, vol, freq) {
+  var ac = audio(); if (!ac) return;
+  var len = Math.floor(ac.sampleRate * dur);
+  var buf = ac.createBuffer(1, len, ac.sampleRate);
+  var d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  var src = ac.createBufferSource(); src.buffer = buf;
+  var f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq || 1600; f.Q.value = 0.8;
+  var g = ac.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(ac.destination);
+  src.start();
+}
+function sfxMove()   { tone(210, 190, 0.045, "square", 0.06); }
+function sfxRotate() { tone(320, 430, 0.06, "square", 0.07); }
+function sfxLock()   { noiseBurst(0.07, 0.16, 500); tone(130, 80, 0.09, "triangle", 0.16); }
+function sfxDrop()   { noiseBurst(0.09, 0.2, 380); tone(160, 60, 0.12, "triangle", 0.18); }
+function sfxClear(chain) {
+  var base = 440 + (chain - 1) * 90;
+  tone(base, base, 0.09, "square", 0.09, 0);
+  tone(base * 1.25, base * 1.25, 0.09, "square", 0.09, 0.07);
+  tone(base * 1.5, base * 1.5, 0.12, "square", 0.09, 0.14);
+}
+function sfxVirus()  { tone(880, 140, 0.22, "sawtooth", 0.1); noiseBurst(0.12, 0.1, 2400); }
+function sfxLevel()  { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, f, 0.13, "square", 0.1, i * 0.09); }); }
+function sfxOver()   { [392, 330, 262, 196].forEach(function (f, i) { tone(f, f * 0.94, 0.22, "triangle", 0.13, i * 0.16); }); }
+
+/* ================= the bottle ================= */
+var COLS = 8, ROWS = 16;
+var CW = 400, CH = 700;              /* canvas logical size */
+var CELL = 36;
+var GX = (CW - COLS * CELL) / 2;     /* grid origin x = 56 */
+var GY = 92;                         /* grid origin y */
+var COLORS = ["red", "yellow", "blue"];
+var CMETA = {
+  red:    { main: "#ef4444", dark: "#991b1b", lite: "#fca5a5" },
+  yellow: { main: "#facc15", dark: "#a16207", lite: "#fde68a" },
+  blue:   { main: "#3b82f6", dark: "#1e40af", lite: "#93c5fd" }
+};
+
+var cv = $("game"), ctx = cv.getContext("2d");
+function fitCanvas() {
+  var stage = $("stage");
+  var aw = stage.clientWidth, ah = stage.clientHeight;
+  if (!aw || !ah) return;
+  var scale = Math.min(aw / CW, ah / CH);
+  var w = Math.floor(CW * scale), h = Math.floor(CH * scale);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.style.width = w + "px";
+  cv.style.height = h + "px";
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  ctx.setTransform(cv.width / CW, 0, 0, cv.height / CH, 0, 0);
+}
+window.addEventListener("resize", fitCanvas);
+
+/* grid cell: null | {k:"seg", c, pair} | {k:"virus", c, face} */
+var grid = [];
+var state = "menu"; /* menu | fall | drop | clearing | levelup | over */
+var score = 0, best = 0, level = 1, bustedTotal = 0, virusesLeft = 0;
+var cap = null;         /* falling capsule {x,y,rot,a,b,pair} */
+var nextCap = null;
+var pairSeq = 0;
+var fallAcc = 0, lastTs = 0;
+var softDrop = false;
+var clearFx = null;     /* {cells:[{x,y,k,c,face}], until} */
+var pendingClear = null;
+var floaters = [];      /* {x,y,txt,t0} rising score popups */
+var shake = 0;
+
+function emptyGrid() {
+  grid = [];
+  for (var y = 0; y < ROWS; y++) { grid.push(new Array(COLS).fill(null)); }
+}
+function fallInterval() { return Math.max(130, 820 - (level - 1) * 65); }
+function randColor() { return COLORS[(Math.random() * 3) | 0]; }
+function makeCapsule() { return { a: randColor(), b: randColor() }; }
+
+function setupLevel() {
+  emptyGrid();
+  var count = Math.min(4 + level * 2, 44);
+  var usedFaces = {};
+  var placed = 0, guard = 0;
+  while (placed < count && guard++ < 3000) {
+    var x = (Math.random() * COLS) | 0;
+    var y = ROWS - 1 - ((Math.random() * 8) | 0); /* bottom 8 rows */
+    if (grid[y][x]) continue;
+    var face = randomFace();
+    if (usedFaces[face] && Math.random() < 0.75) continue;
+    usedFaces[face] = true;
+    grid[y][x] = { k: "virus", c: randColor(), face: face };
+    placed++;
+  }
+  virusesLeft = placed;
+}
+
+function startGame() {
+  score = 0; level = 1; bustedTotal = 0;
+  nextCap = makeCapsule();
+  setupLevel();
+  spawnCapsule();
+  updateHud();
+  showToast("LEVEL 1");
+}
+
+function spawnCapsule() {
+  var c = nextCap || makeCapsule();
+  nextCap = makeCapsule();
+  cap = { x: 3, y: 1, rot: 0, a: c.a, b: c.b, pair: ++pairSeq };
+  /* render animation: capsule glides in from the neck instead of popping in */
+  cap.ax = cap.x; cap.ay = cap.y - 1; cap.at0 = performance.now(); cap.adur = 140; cap.ease = "out";
+  fallAcc = 0;
+  if (!cellsFree(capCells(cap))) { gameOver(); return; }
+  state = "fall";
+  updateNext();
+}
+
+function capCells(p) {
+  var dx = [1, 0, -1, 0][p.rot], dy = [0, -1, 0, 1][p.rot];
+  return [{ x: p.x, y: p.y }, { x: p.x + dx, y: p.y + dy }];
+}
+function cellsFree(cells) {
+  for (var i = 0; i < cells.length; i++) {
+    var c = cells[i];
+    if (c.x < 0 || c.x >= COLS || c.y < 0 || c.y >= ROWS) return false;
+    if (grid[c.y][c.x]) return false;
+  }
+  return true;
+}
+/* ---- smooth capsule motion: the logical cell position stays exact,
+   but the drawn position eases from wherever it currently is on screen
+   to the new cell, so steps glide instead of teleporting. ---- */
+function setCapAnim(fx, fy, dur, ease) {
+  if (!cap) return;
+  cap.ax = fx; cap.ay = fy;
+  cap.at0 = performance.now();
+  cap.adur = dur; cap.ease = ease || "out";
+}
+function capRender(now) {
+  var t = cap.adur > 0 ? Math.min(1, (now - cap.at0) / cap.adur) : 1;
+  var e = cap.ease === "in" ? t * t : cap.ease === "lin" ? t : 1 - (1 - t) * (1 - t);
+  return { x: cap.ax + (cap.x - cap.ax) * e, y: cap.ay + (cap.y - cap.ay) * e };
+}
+
+function tryMove(dx, dy) {
+  if (!cap || state !== "fall") return false;
+  var rp = capRender(performance.now());
+  var p = { x: cap.x + dx, y: cap.y + dy, rot: cap.rot };
+  if (!cellsFree(capCells(p))) return false;
+  cap.x = p.x; cap.y = p.y;
+  setCapAnim(rp.x, rp.y, 70, "out");
+  return true;
+}
+function tryRotate(dir) {
+  if (!cap || state !== "fall") return;
+  var rp = capRender(performance.now());
+  var nr = (cap.rot + dir + 4) % 4;
+  var kicks = [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [0, 1]];
+  for (var i = 0; i < kicks.length; i++) {
+    var p = { x: cap.x + kicks[i][0], y: cap.y + kicks[i][1], rot: nr };
+    if (cellsFree(capCells(p))) {
+      cap.x = p.x; cap.y = p.y; cap.rot = nr;
+      setCapAnim(rp.x, rp.y, 70, "out");
+      sfxRotate();
+      return;
+    }
+  }
+}
+function hardDrop() {
+  if (!cap || state !== "fall") return;
+  /* find the landing row without moving the capsule yet */
+  var probe = { x: cap.x, y: cap.y, rot: cap.rot };
+  var dist = 0;
+  while (cellsFree(capCells({ x: probe.x, y: probe.y + 1, rot: probe.rot }))) { probe.y++; dist++; }
+  if (dist === 0) { lockCapsule(); return; }
+  score += dist;
+  /* animate the plunge: ease-in so it accelerates, longer drops take a
+     little longer; the capsule locks when the glide lands (see loop) */
+  var rp = capRender(performance.now());
+  cap.x = probe.x; cap.y = probe.y;
+  setCapAnim(rp.x, rp.y, Math.min(300, 60 + dist * 22), "in");
+  state = "drop";
+  sfxDrop();
+  updateHud();
+}
+function tryMoveSilent(dx, dy) {
+  var p = { x: cap.x + dx, y: cap.y + dy, rot: cap.rot };
+  if (!cellsFree(capCells(p))) return false;
+  cap.x = p.x; cap.y = p.y;
+  return true;
+}
+
+function lockCapsule() {
+  var cells = capCells(cap);
+  grid[cells[0].y][cells[0].x] = { k: "seg", c: cap.a, pair: cap.pair };
+  grid[cells[1].y][cells[1].x] = { k: "seg", c: cap.b, pair: cap.pair };
+  cap = null;
+  sfxLock();
+  resolveBoard(1);
+}
+
+/* ---- match finding: runs of 4+ of one color (segments + viruses share
+   a color line); a run clears its segments and every same-color virus
+   in the run or touching any cell of the run. ---- */
+function findMatches() {
+  var segSet = {}, virusSet = {};
+  var dirs = [[1, 0], [0, 1]];
+  for (var y = 0; y < ROWS; y++) {
+    for (var x = 0; x < COLS; x++) {
+      var cell = grid[y][x];
+      if (!cell) continue;
+      for (var d = 0; d < 2; d++) {
+        var dx = dirs[d][0], dy = dirs[d][1];
+        var px = x - dx, py = y - dy;
+        if (px >= 0 && py >= 0 && grid[py][px] && grid[py][px].c === cell.c) continue; /* not a run start */
+        var run = [];
+        var cx = x, cy = y;
+        while (cx < COLS && cy < ROWS && grid[cy][cx] && grid[cy][cx].c === cell.c) {
+          run.push({ x: cx, y: cy });
+          cx += dx; cy += dy;
+        }
+        if (run.length < 4) continue;
+        var hasSeg = run.some(function (r) { return grid[r.y][r.x].k === "seg"; });
+        if (!hasSeg) continue;
+        run.forEach(function (r) {
+          var g = grid[r.y][r.x];
+          if (g.k === "seg") segSet[r.x + "," + r.y] = r;
+          else virusSet[r.x + "," + r.y] = r;
+        });
+        /* viruses of this color touching the cleared line */
+        run.forEach(function (r) {
+          [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (o) {
+            var nx = r.x + o[0], ny = r.y + o[1];
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return;
+            var n = grid[ny][nx];
+            if (n && n.k === "virus" && n.c === cell.c) virusSet[nx + "," + ny] = { x: nx, y: ny };
+          });
+        });
+      }
+    }
+  }
+  return {
+    segs: Object.keys(segSet).map(function (k) { return segSet[k]; }),
+    viruses: Object.keys(virusSet).map(function (k) { return virusSet[k]; })
+  };
+}
+
+/* unsupported capsule halves fall after a clear (a surviving half whose
+   partner popped becomes a single and drops too) */
+function settle() {
+  var moved = true, guard = 0;
+  while (moved && guard++ < 400) {
+    moved = false;
+    for (var y = ROWS - 2; y >= 0; y--) {
+      for (var x = 0; x < COLS; x++) {
+        var cell = grid[y][x];
+        if (!cell || cell.k !== "seg") continue;
+        /* intact horizontal pair: falls only as a unit */
+        var partner = null;
+        if (x + 1 < COLS && grid[y][x + 1] && grid[y][x + 1].k === "seg" && grid[y][x + 1].pair === cell.pair) partner = { x: x + 1, y: y };
+        else if (x - 1 >= 0 && grid[y][x - 1] && grid[y][x - 1].k === "seg" && grid[y][x - 1].pair === cell.pair) partner = { x: x - 1, y: y };
+        if (partner && partner.x > x) {
+          if (!grid[y + 1][x] && !grid[y + 1][x + 1]) {
+            grid[y + 1][x] = cell; grid[y + 1][x + 1] = grid[y][x + 1];
+            grid[y][x] = null; grid[y][x + 1] = null;
+            moved = true;
+          }
+          continue;
+        }
+        if (partner) continue; /* right half handled from the left half */
+        if (!grid[y + 1][x]) {
+          grid[y + 1][x] = cell; grid[y][x] = null;
+          moved = true;
+        }
+      }
+    }
+  }
+}
+
+function resolveBoard(chain) {
+  var m = findMatches();
+  if (!m.segs.length && !m.viruses.length) {
+    if (virusesLeft <= 0) { levelCleared(); return; }
+    spawnCapsule();
+    return;
+  }
+  state = "clearing";
+  var cells = [];
+  m.segs.forEach(function (r) { cells.push({ x: r.x, y: r.y, cell: grid[r.y][r.x] }); });
+  m.viruses.forEach(function (r) { cells.push({ x: r.x, y: r.y, cell: grid[r.y][r.x] }); });
+  pendingClear = { m: m, chain: chain };
+  clearFx = { cells: cells, until: performance.now() + 280 };
+  var segPts = m.segs.length * 10 * chain;
+  var virPts = m.viruses.length * 100 * chain + Math.max(0, m.viruses.length - 1) * 50;
+  score += segPts + virPts;
+  if (m.viruses.length) sfxVirus();
+  sfxClear(chain);
+  if (chain > 1) showToast("CHAIN ×" + chain + "!");
+  var mid = cells[Math.floor(cells.length / 2)];
+  floaters.push({ x: GX + mid.x * CELL + CELL / 2, y: GY + mid.y * CELL, txt: "+" + (segPts + virPts), t0: performance.now() });
+  updateHud();
+}
+
+function finishClear() {
+  var m = pendingClear.m, chain = pendingClear.chain;
+  m.segs.forEach(function (r) { grid[r.y][r.x] = null; });
+  m.viruses.forEach(function (r) {
+    if (grid[r.y][r.x] && grid[r.y][r.x].k === "virus") {
+      grid[r.y][r.x] = null;
+      virusesLeft--; bustedTotal++;
+    }
+  });
+  pendingClear = null; clearFx = null;
+  settle();
+  updateHud();
+  resolveBoard(chain + 1);
+}
+
+function levelCleared() {
+  var bonus = 250 + level * 50;
+  score += bonus;
+  sfxLevel();
+  showToast("LEVEL " + level + " CLEAR! +" + bonus);
+  state = "levelup";
+  updateHud();
+  setTimeout(function () {
+    level++;
+    nextCap = makeCapsule();
+    setupLevel();
+    showToast("LEVEL " + level);
+    spawnCapsule();
+    updateHud();
+  }, 1400);
+}
+
+function gameOver() {
+  state = "over";
+  cap = null;
+  shake = 14;
+  sfxOver();
+  var isBest = score > best;
+  if (isBest) best = score;
+  $("finalScore").textContent = score;
+  $("finalLevel").textContent = level;
+  $("finalBusted").textContent = bustedTotal;
+  $("finalBest").textContent = best;
+  $("newBest").style.display = isBest && score > 0 ? "block" : "none";
+  updateHud();
+  setTimeout(function () { $("overCard").classList.add("show"); }, 450);
+}
+
+function updateHud() {
+  $("hudScore").textContent = score;
+  $("hudLevel").textContent = level;
+  $("hudVirus").textContent = virusesLeft;
+  $("hudBest").textContent = best;
+}
+function updateNext() {
+  if (!nextCap) return;
+  $("nextA").style.background = CMETA[nextCap.a].main;
+  $("nextB").style.background = CMETA[nextCap.b].main;
+}
+var toastTimer = null;
+function showToast(txt) {
+  var t = $("toast");
+  t.textContent = txt;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1100);
+}
+
+/* ================= rendering ================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function cellXY(x, y) { return { px: GX + x * CELL, py: GY + y * CELL }; }
+
+function drawBottle() {
+  var bx = GX - 26, bw = COLS * CELL + 52;
+  var by = GY - 30, bh = ROWS * CELL + 44;
+  /* neck */
+  ctx.fillStyle = "rgba(150,205,255,.10)";
+  ctx.strokeStyle = "rgba(170,220,255,.55)";
+  ctx.lineWidth = 3;
+  rr(CW / 2 - 40, 6, 80, GY - 6, 10);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "rgba(170,220,255,.35)";
+  rr(CW / 2 - 46, 4, 92, 12, 6); ctx.fill();
+  /* body */
+  var grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+  grad.addColorStop(0, "rgba(140,200,255,.07)");
+  grad.addColorStop(1, "rgba(90,150,255,.13)");
+  rr(bx, by, bw, bh, 26);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.strokeStyle = "rgba(170,220,255,.55)"; ctx.stroke();
+  /* glass shine */
+  ctx.fillStyle = "rgba(255,255,255,.06)";
+  rr(bx + 12, by + 26, 20, bh - 90, 10); ctx.fill();
+  /* faint cell grid */
+  ctx.strokeStyle = "rgba(255,255,255,.05)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (var x = 1; x < COLS; x++) { ctx.moveTo(GX + x * CELL, GY); ctx.lineTo(GX + x * CELL, GY + ROWS * CELL); }
+  for (var y = 1; y < ROWS; y++) { ctx.moveTo(GX, GY + y * CELL); ctx.lineTo(GX + COLS * CELL, GY + y * CELL); }
+  ctx.stroke();
+  /* danger line at the neck of the grid */
+  ctx.strokeStyle = "rgba(248,113,113,.5)";
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(GX - 6, GY + 2 * CELL);
+  ctx.lineTo(GX + COLS * CELL + 6, GY + 2 * CELL);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawSeg(px, py, colorKey, single) {
+  var m = CMETA[colorKey];
+  ctx.save();
+  if (single) {
+    ctx.beginPath();
+    ctx.arc(px + CELL / 2, py + CELL / 2, CELL / 2 - 3, 0, Math.PI * 2);
+    ctx.fillStyle = m.main; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(px + CELL / 2 - 6, py + CELL / 2 - 7, 6, 4, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
+  } else {
+    rr(px + 3, py + 3, CELL - 6, CELL - 6, 11);
+    ctx.fillStyle = m.main; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(px + 12, py + 11, 6, 4, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCapsuleShape(cellsPx, colorA, colorB) {
+  var x0 = Math.min(cellsPx[0].px, cellsPx[1].px), y0 = Math.min(cellsPx[0].py, cellsPx[1].py);
+  var x1 = Math.max(cellsPx[0].px, cellsPx[1].px) + CELL, y1 = Math.max(cellsPx[0].py, cellsPx[1].py) + CELL;
+  ctx.save();
+  rr(x0 + 3, y0 + 3, x1 - x0 - 6, y1 - y0 - 6, (CELL - 6) / 2);
+  ctx.clip();
+  var horiz = cellsPx[0].py === cellsPx[1].py;
+  cellsPx.forEach(function (cp, i) {
+    ctx.fillStyle = CMETA[i === 0 ? colorA : colorB].main;
+    ctx.fillRect(cp.px, cp.py, CELL, CELL);
+  });
+  /* divider + shine */
+  ctx.fillStyle = "rgba(0,0,0,.18)";
+  if (horiz) ctx.fillRect((x0 + x1) / 2 - 1, y0, 2, y1 - y0);
+  else ctx.fillRect(x0, (y0 + y1) / 2 - 1, x1 - x0, 2);
+  ctx.beginPath();
+  ctx.ellipse(x0 + 16, y0 + 11, 9, 4.5, horiz ? 0 : 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fill();
+  ctx.restore();
+  rr(x0 + 3, y0 + 3, x1 - x0 - 6, y1 - y0 - 6, (CELL - 6) / 2);
+  ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.stroke();
+}
+
+function drawVirus(px, py, cell, flash) {
+  var m = CMETA[cell.c];
+  var now = performance.now();
+  var t = now / 1000;
+  /* stable per-cell phase, so every virus wobbles on its own beat */
+  var seed = px * 0.913 + py * 1.717;
+  var wob = Math.sin(t * 2.6 + seed);        /* body pulse */
+  var wob2 = Math.sin(t * 3.7 + seed * 1.3); /* bob / jelly */
+  var bodyR = CELL / 2 - 6.5 + wob * 0.9;
+  ctx.save();
+  ctx.translate(px + CELL / 2, py + CELL / 2 + wob2 * 0.7);
+  ctx.rotate(0.07 * Math.sin(t * 1.4 + seed));
+  ctx.scale(1 + 0.05 * wob, 1 - 0.05 * wob);
+  /* soft pulsing glow */
+  ctx.beginPath();
+  ctx.arc(0, 0, bodyR + 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = m.main;
+  ctx.globalAlpha = 0.15 + 0.05 * wob;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  /* corona spikes: stalks tipped with knobs, lengths breathing */
+  var spikes = 10;
+  ctx.strokeStyle = m.main;
+  ctx.lineWidth = 2.4;
+  for (var i = 0; i < spikes; i++) {
+    var a = (i / spikes) * Math.PI * 2 + seed;
+    var len = bodyR + 2.2 + 1.4 * Math.sin(t * 3.2 + seed + i * 1.7);
+    var x2 = Math.cos(a) * len, y2 = Math.sin(a) * len;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (bodyR - 1.5), Math.sin(a) * (bodyR - 1.5));
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x2, y2, 2, 0, Math.PI * 2);
+    ctx.fillStyle = m.lite;
+    ctx.fill();
+  }
+  /* round germ body */
+  ctx.beginPath();
+  ctx.arc(0, 0, bodyR, 0, Math.PI * 2);
+  ctx.fillStyle = m.main; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = m.dark; ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, bodyR * 0.76, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1.5; ctx.stroke();
+  /* sticker face living in the middle of the germ */
+  var src = FACE[cell.face] || IMG[cell.face];
+  var fr = bodyR * 0.72;
+  if (src) {
+    var sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    var sc = Math.max((fr * 2) / sw, (fr * 2) / sh);
+    var dw = sw * sc, dh = sh * sc;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, fr, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(0, 0, fr, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.5; ctx.stroke();
+  } else {
+    ctx.fillStyle = m.lite;
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("🦠", 0, 1);
+  }
+  /* glossy shine */
+  ctx.beginPath();
+  ctx.ellipse(-bodyR * 0.38, -bodyR * 0.46, bodyR * 0.28, bodyR * 0.15, -0.6, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fill();
+  if (flash) {
+    ctx.beginPath();
+    ctx.arc(0, 0, bodyR + 3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255," + flash + ")";
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function isClearingCell(x, y) {
+  if (!clearFx) return 0;
+  for (var i = 0; i < clearFx.cells.length; i++) {
+    if (clearFx.cells[i].x === x && clearFx.cells[i].y === y) {
+      var remain = clearFx.until - performance.now();
+      return 0.25 + 0.55 * Math.abs(Math.sin(performance.now() / 45));
+    }
+  }
+  return 0;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    shake *= 0.88;
+    if (shake < 0.4) shake = 0;
+  }
+  drawBottle();
+  /* settled cells */
+  var drawnPairs = {};
+  for (var y = 0; y < ROWS; y++) {
+    for (var x = 0; x < COLS; x++) {
+      var cell = grid[y][x];
+      if (!cell) continue;
+      var p = cellXY(x, y);
+      var fl = isClearingCell(x, y);
+      if (cell.k === "virus") { drawVirus(p.px, p.py, cell, fl); continue; }
+      /* seg: if its pair partner is alive and adjacent, draw the capsule once */
+      var partner = null;
+      var nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (var i = 0; i < 4; i++) {
+        var nx = x + nb[i][0], ny = y + nb[i][1];
+        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+        var n = grid[ny][nx];
+        if (n && n.k === "seg" && n.pair === cell.pair) { partner = { x: nx, y: ny, c: n.c }; break; }
+      }
+      if (partner) {
+        if (drawnPairs[cell.pair]) continue;
+        drawnPairs[cell.pair] = true;
+        drawCapsuleShape([p, cellXY(partner.x, partner.y)], cell.c, partner.c);
+        if (fl) {
+          ctx.fillStyle = "rgba(255,255,255," + fl + ")";
+          rr(Math.min(p.px, GX + partner.x * CELL) + 3, Math.min(p.py, GY + partner.y * CELL) + 3,
+             Math.abs(partner.x - x) * CELL + CELL - 6, Math.abs(partner.y - y) * CELL + CELL - 6, 12);
+          ctx.fill();
+        }
+      } else {
+        drawSeg(p.px, p.py, cell.c, true);
+        if (fl) {
+          ctx.beginPath();
+          ctx.arc(p.px + CELL / 2, p.py + CELL / 2, CELL / 2 - 3, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255," + fl + ")";
+          ctx.fill();
+        }
+      }
+    }
+  }
+  /* falling capsule, drawn at its eased (fractional) position */
+  if (cap && (state === "fall" || state === "drop")) {
+    var rp = capRender(performance.now());
+    var cdx = [1, 0, -1, 0][cap.rot], cdy = [0, -1, 0, 1][cap.rot];
+    drawCapsuleShape([
+      { px: GX + rp.x * CELL, py: GY + rp.y * CELL },
+      { px: GX + (rp.x + cdx) * CELL, py: GY + (rp.y + cdy) * CELL }
+    ], cap.a, cap.b);
+  }
+  /* score floaters */
+  var now = performance.now();
+  floaters = floaters.filter(function (f) { return now - f.t0 < 900; });
+  floaters.forEach(function (f) {
+    var t = (now - f.t0) / 900;
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    ctx.font = "800 17px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd964";
+    ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 3;
+    var fy = f.y - t * 34;
+    ctx.strokeText(f.txt, f.x, fy);
+    ctx.fillText(f.txt, f.x, fy);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+/* ================= main loop ================= */
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!lastTs) lastTs = ts;
+  var dt = Math.min(80, ts - lastTs);
+  lastTs = ts;
+  if (state === "fall" && cap) {
+    fallAcc += dt;
+    /* Soft drop: one row every 90ms — slower than a frame step can
+       swallow in one go (dt is capped at 80ms, so a frame can never
+       jump two rows at once), and the glide below is linear and runs
+       a little past the next step, so holding Down is one continuous
+       smooth descent with no pause, snap or teleport between rows.
+       It is still ~9x faster than the normal fall on level 1. */
+    var interval = softDrop ? 90 : fallInterval();
+    while (fallAcc >= interval && state === "fall" && cap) {
+      fallAcc -= interval;
+      var rp = capRender(performance.now());
+      if (!tryMoveSilent(0, 1)) {
+        /* landing while soft-dropping: the glide is still a few px
+           short of the bottom cell — let it finish (the "drop" state
+           locks on arrival) instead of snapping into the grid */
+        if (softDrop && performance.now() < cap.at0 + cap.adur) state = "drop";
+        else lockCapsule();
+        break;
+      }
+      if (softDrop) {
+        setCapAnim(rp.x, rp.y, interval + 25, "lin");
+      } else {
+        /* glide to the new row over most of the step interval */
+        setCapAnim(rp.x, rp.y, Math.max(45, Math.min(170, interval * 0.6)), "out");
+      }
+    }
+  } else if (state === "drop" && cap && performance.now() >= cap.at0 + cap.adur) {
+    lockCapsule();
+  } else if (state === "clearing" && clearFx && performance.now() >= clearFx.until) {
+    finishClear();
+  }
+  draw();
+}
+requestAnimationFrame(loop);
+
+/* ================= input ================= */
+document.addEventListener("keydown", function (e) {
+  if (state !== "fall") return;
+  var k = e.key;
+  if (k === "ArrowLeft") { if (tryMove(-1, 0)) sfxMove(); e.preventDefault(); }
+  else if (k === "ArrowRight") { if (tryMove(1, 0)) sfxMove(); e.preventDefault(); }
+  else if (k === "ArrowDown") { softDrop = true; e.preventDefault(); }
+  else if (k === "ArrowUp") { hardDrop(); e.preventDefault(); }
+  else if (k === " ") { hardDrop(); e.preventDefault(); }
+  else if (k === "z" || k === "Z") { tryRotate(-1); }
+  else if (k === "x" || k === "X") { tryRotate(1); }
+});
+document.addEventListener("keyup", function (e) {
+  if (e.key === "ArrowDown") softDrop = false;
+});
+
+function bindHold(el, down, up) {
+  el.addEventListener("pointerdown", function (e) { e.preventDefault(); down(); });
+  if (up) {
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointerleave", up);
+    el.addEventListener("pointercancel", up);
+  }
+}
+var leftRepeat = null, rightRepeat = null;
+function startRepeat(fn, timerRef) {
+  fn();
+  stopRepeat(timerRef);
+  return setInterval(fn, 110);
+}
+function stopRepeat(t) { if (t) clearInterval(t); }
+bindHold($("padLeft"),
+  function () { leftRepeat = startRepeat(function () { if (tryMove(-1, 0)) sfxMove(); }, leftRepeat); },
+  function () { stopRepeat(leftRepeat); leftRepeat = null; });
+bindHold($("padRight"),
+  function () { rightRepeat = startRepeat(function () { if (tryMove(1, 0)) sfxMove(); }, rightRepeat); },
+  function () { stopRepeat(rightRepeat); rightRepeat = null; });
+bindHold($("padRot"), function () { tryRotate(1); });
+bindHold($("padDown"),
+  function () { softDrop = true; },
+  function () { softDrop = false; });
+bindHold($("padDrop"), function () { hardDrop(); });
+
+$("soundBtn").addEventListener("click", function () {
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "🔊 Sound On" : "🔇 Sound Off";
+  if (soundOn) sfxRotate();
+});
+$("startBtn").addEventListener("click", function () {
+  audio();
+  $("startCard").classList.remove("show");
+  document.body.classList.add("playing");
+  startGame();
+});
+$("againBtn").addEventListener("click", function () {
+  audio();
+  $("overCard").classList.remove("show");
+  startGame();
+});
+
+/* ================= starfield + boot ================= */
+(function stars() {
+  for (var i = 0; i < 70; i++) {
+    var s = document.createElement("div");
+    s.className = "star";
+    var sz = (Math.random() * 2 + 1).toFixed(1);
+    s.style.width = sz + "px"; s.style.height = sz + "px";
+    s.style.left = (Math.random() * 100) + "vw";
+    s.style.top = (Math.random() * 100) + "vh";
+    s.style.animationDelay = (Math.random() * 3) + "s";
+    document.body.appendChild(s);
+  }
+})();
+emptyGrid();
+loadImages();
+fitCanvas();
+setTimeout(fitCanvas, 60);
+updateHud();
+updateNext();
+</script>
+    <script>
+      (function () {
+        "use strict";
+        /* ================= leaderboard + likes (Firebase, lazy) ================= */
+        var FB_CONFIG = {"apiKey":"AIzaSyAWRIgijYLkeNefIhqA_MS8W5YpEfRjQs0","authDomain":"quantum-inu-games.firebaseapp.com","projectId":"quantum-inu-games","storageBucket":"quantum-inu-games.firebasestorage.app","messagingSenderId":"996089422788","appId":"1:996089422788:web:3c0917eeb3d1fdd1acba91"};
+        var fbPromise = null;
+        function loadFirebase() {
+          if (!fbPromise) {
+            fbPromise = (async function () {
+              var appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+              var fsMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+              var app = appMod.initializeApp(FB_CONFIG);
+              return { db: fsMod.getFirestore(app), fs: fsMod };
+            })();
+          }
+          return fbPromise;
+        }
+        var BLOCKED = ["fuck","shit","bitch","cunt","dick","cock","pussy","porn","sex","nude","naked","boob","tits","cum","anal","whore","slut","fag","nigger","nigga","vagina","penis","dildo","horny","hentai","onlyfans","wank","jizz","boner","rape","pedo","incest","blowjob","asshole","twat"];
+        var LEET = {"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","!":"i"};
+        function nameBlocked(name) {
+          var n = String(name).toLowerCase().split("").map(function (ch) { return LEET[ch] || ch; }).join("").replace(/[^a-z]/g, "");
+          return BLOCKED.some(function (w) { return n.indexOf(w) !== -1; });
+        }
+        function escHtml(s) {
+          return String(s).replace(/[&<>"']/g, function (ch) {
+            return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+          });
+        }
+        function boardHTML(rows, myName, myScore) {
+          if (!rows.length) return "<div class='board-note'>No scores yet — be the first on the board!</div>";
+          var marked = false;
+          var html = "<table class='board'><tr><th>#</th><th>Name</th><th class='r'>Score</th></tr>";
+          rows.forEach(function (r, i) {
+            var me = !marked && myName != null && r.name === myName && r.score === myScore;
+            if (me) marked = true;
+            html += "<tr" + (me ? " class='me'" : "") + "><td>" + (i + 1) + "</td><td>" + escHtml(r.name) + "</td><td class='r'>" + r.score + "</td></tr>";
+          });
+          return html + "</table>";
+        }
+        async function fetchBoard() {
+          var fb = await loadFirebase();
+          var q = fb.fs.query(fb.fs.collection(fb.db, "scores"), fb.fs.where("game", "==", "virusbuster"), fb.fs.limit(200));
+          var snap = await fb.fs.getDocs(q);
+          var rows = [];
+          snap.forEach(function (d) {
+            var v = d.data();
+            if (v && v.game === "virusbuster" && typeof v.score === "number" && typeof v.name === "string" && !nameBlocked(v.name)) {
+              rows.push({ name: v.name, score: v.score });
+            }
+          });
+          rows.sort(function (a, b) { return b.score - a.score; });
+          return rows.slice(0, 10);
+        }
+        var submitted = false;
+        var lbNameEl = document.getElementById("lbName");
+        var lbMsgEl = document.getElementById("lbMsg");
+        var lbSubmitEl = document.getElementById("lbSubmit");
+        var overBoardEl = document.getElementById("overBoard");
+        try { var savedLbName = localStorage.getItem("qi-lb-name"); if (savedLbName) lbNameEl.value = savedLbName; } catch (e) {}
+        function currentScore() {
+          var n = parseInt(document.getElementById("finalScore").textContent, 10);
+          return isNaN(n) ? 0 : n;
+        }
+        function resetLbForm() {
+          submitted = false;
+          lbSubmitEl.disabled = false;
+          lbSubmitEl.textContent = "Submit Score";
+          lbMsgEl.textContent = "";
+          lbMsgEl.className = "lb-msg";
+          overBoardEl.innerHTML = "";
+          fetchBoard().then(function (rows) { overBoardEl.innerHTML = boardHTML(rows, null, null); })
+                      .catch(function () { overBoardEl.innerHTML = ""; });
+        }
+        /* reset the submit form each time the game-over overlay appears */
+        var overEl = document.getElementById("overCard");
+        var wasShown = overEl.classList.contains("show");
+        new MutationObserver(function () {
+          var shown = overEl.classList.contains("show");
+          if (!wasShown && shown) resetLbForm();
+          wasShown = shown;
+        }).observe(overEl, { attributes: true, attributeFilter: ["class"] });
+        document.getElementById("lbForm").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          if (submitted) return;
+          var name = lbNameEl.value.trim();
+          var msg = lbMsgEl;
+          if (!name) { msg.textContent = "Type a name first"; msg.className = "lb-msg err"; return; }
+          if (nameBlocked(name)) {
+            msg.textContent = "That name isn't allowed — pick another";
+            msg.className = "lb-msg err"; return;
+          }
+          var score = currentScore();
+          var btn = lbSubmitEl; btn.disabled = true; btn.textContent = "Submitting…";
+          try {
+            try { localStorage.setItem("qi-lb-name", name); } catch (err) {}
+            var fb = await loadFirebase();
+            await fb.fs.addDoc(fb.fs.collection(fb.db, "scores"), {
+              name: name, score: score, game: "virusbuster", ts: fb.fs.serverTimestamp()
+            });
+            submitted = true;
+            msg.textContent = "Score submitted!"; msg.className = "lb-msg ok";
+            btn.textContent = "Submitted ✓";
+            try { overBoardEl.innerHTML = boardHTML(await fetchBoard(), name, score); }
+            catch (err) { overBoardEl.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+          } catch (err) {
+            msg.textContent = "Leaderboard unavailable right now"; msg.className = "lb-msg err";
+            btn.disabled = false; btn.textContent = "Submit Score";
+          }
+        });
+        document.getElementById("lbBtn").addEventListener("click", async function () {
+          var panel = document.getElementById("lbPanel");
+          panel.classList.add("show");
+          var body = document.getElementById("lbPanelBody");
+          body.innerHTML = "<div class='board-note'>Loading…</div>";
+          try { body.innerHTML = boardHTML(await fetchBoard(), null, null); }
+          catch (e) { body.innerHTML = "<div class='board-note'>Leaderboard unavailable right now</div>"; }
+        });
+        document.getElementById("lbClose").addEventListener("click", function () { document.getElementById("lbPanel").classList.remove("show"); });
+        document.getElementById("lbPanel").addEventListener("click", function (e) { if (e.target === this) this.classList.remove("show"); });
+
+        /* ================= like button ================= */
+        var likeBusy = false;
+        function likedBefore() {
+          try { return localStorage.getItem("qi-liked-virusbuster") === "1"; } catch (e) { return false; }
+        }
+        function paintLike(count) {
+          var heart = document.querySelector("#likeBtn .heart");
+          heart.textContent = likedBefore() ? "❤️" : "🤍";
+          if (typeof count === "number") document.getElementById("likeCount").textContent = count;
+        }
+        async function loadLike() {
+          paintLike();
+          try {
+            var fb = await loadFirebase();
+            var snap = await fb.fs.getDoc(fb.fs.doc(fb.db, "likes", "virusbuster"));
+            paintLike(snap.exists() ? (snap.data().count || 0) : 0);
+          } catch (e) { document.getElementById("likeCount").textContent = "–"; }
+        }
+        document.getElementById("likeBtn").addEventListener("click", async function () {
+          if (likeBusy) return;
+          likeBusy = true;
+          var was = likedBefore();
+          var delta = was ? -1 : 1;
+          try {
+            var fb = await loadFirebase();
+            var ref = fb.fs.doc(fb.db, "likes", "virusbuster");
+            try {
+              await fb.fs.updateDoc(ref, { count: fb.fs.increment(delta) });
+            } catch (e1) {
+              await fb.fs.setDoc(ref, { count: Math.max(0, delta) }, { merge: true });
+            }
+            var snap = await fb.fs.getDoc(ref);
+            var c = snap.exists() ? (snap.data().count || 0) : 0;
+            try {
+              if (was) localStorage.removeItem("qi-liked-virusbuster");
+              else localStorage.setItem("qi-liked-virusbuster", "1");
+            } catch (e2) {}
+            paintLike(Math.max(0, c));
+          } catch (e) { /* leave the heart as it was */ }
+          likeBusy = false;
+        });
+        loadLike();
+      })();
+    </script>
+  </body>
+</html>
