@@ -299,7 +299,14 @@
 .caption,#panel,#deck,#panelToggle,.hint{display:none!important}
 :root{--gold:#c9a86a;--gold2:#f5d78a;--parch:#e8dcc0}
 #charSelect{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 30%,rgba(20,30,70,.18),rgba(2,4,12,.82) 75%);font-family:Georgia,serif;pointer-events:none;overflow:hidden}
-#charSelect::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(1.6px 1.6px at 22px 34px,rgba(255,255,255,.95),rgba(255,255,255,0) 62%),radial-gradient(1.2px 1.2px at 130px 90px,rgba(190,220,255,.9),rgba(190,220,255,0) 62%),radial-gradient(1px 1px at 70px 150px,rgba(255,240,200,.85),rgba(255,240,200,0) 62%),radial-gradient(2px 2px at 200px 190px,rgba(255,255,255,.8),rgba(255,255,255,0) 62%),radial-gradient(1px 1px at 250px 60px,rgba(255,255,255,.75),rgba(255,255,255,0) 62%);background-size:280px 280px,340px 340px,190px 190px,420px 420px,240px 240px}
+/* charSelect star-dot layer REMOVED ENTIRELY (Jonathan's order): the
+   ::before pseudo-element tiled five radial-gradient soft white dots
+   (1–2px) across the whole character-select screen — this was the
+   speck source still rendering after the THREE.Points layers (sky
+   stars, Vale motes, forest fireflies) came out: scattered white
+   specks across the sky/background on desktop, black dots/lines on
+   mobile. The ::before rule is gone on every device; the screen
+   keeps only the ::after nebula colour washes and the 3D scene. */
 #charSelect::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 62% 44% at 16% 20%,rgba(124,58,237,.36),rgba(124,58,237,0) 70%),radial-gradient(ellipse 56% 42% at 85% 16%,rgba(34,140,220,.32),rgba(34,140,220,0) 70%),radial-gradient(ellipse 72% 52% at 74% 84%,rgba(190,60,140,.22),rgba(190,60,140,0) 70%),radial-gradient(ellipse 48% 36% at 28% 80%,rgba(20,180,200,.18),rgba(20,180,200,0) 70%),radial-gradient(ellipse 40% 30% at 50% 26%,rgba(245,215,138,.12),rgba(245,215,138,0) 70%)}
 .cs-top,.cs-main,.cs-bottom{position:relative;z-index:1}
 #charSelect.hidden{display:none}
@@ -2004,36 +2011,21 @@ body.guest-session #guestLoginBtn{display:inline-flex}
       // farScenery stays as an empty group because mode switching still
       // toggles its visibility.
       var farScenery = new THREE.Group(); scene.add(farScenery);
-      // stars
-      (function(){
-        /* MOBILE BLACK LINES / DOTS REMOVED (Jonathan's order): this
-           soft-dot Points layer is the texture he photographed above
-           the plaza on his phone — on mobile GPUs the points'
-           transparent soft-dot sprites composite with dark fringes
-           and read as a bunch of floating black lines and dots in
-           the sky. The earlier additive-blending patch did not cure
-           it on his phone, so on touch devices the layer is not
-           built or drawn at all. The in-world sky keeps the nebula
-           sky dome, and desktop keeps these stars unchanged. */
-        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
-        var n = 1400, pos = new Float32Array(n*3);
-        for (var i=0;i<n;i++){
-          var u = Math.random()*2-1, th = Math.random()*Math.PI*2, rr = Math.sqrt(1-u*u);
-          var v = new THREE.Vector3(rr*Math.cos(th), u, rr*Math.sin(th)).multiplyScalar(60 + Math.random()*70);
-          if (v.y < -6) v.y = Math.abs(v.y);
-          pos.set([v.x, v.y, v.z], i*3);
-        }
-        var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        var starMat = new THREE.PointsMaterial({ map:softDot, color:0xcfe0ff, size:0.55, transparent:true, opacity:0.9, depthWrite:false, fog:false });
-        scene.add(new THREE.Points(g, starMat));
-      })();
-      // nebula sprites — the quantum galactic sky
-      [[0x6a44a8,-30,16,-55,60],[0x1c5f9e,34,10,-48,52],[0x9d3a78,6,22,-62,44],[0x2456a8,-8,6,58,55],[0x3a2a7a,44,18,30,48]].forEach(function(nb){
-        var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:softDot, color:nb[0], transparent:true, opacity:0.30, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }));
-        sp.position.set(nb[1], nb[2], nb[3]); sp.scale.set(nb[4], nb[4]*0.62, 1); scene.add(sp);
-      });
-      // (the floating ringed planet is REMOVED — Jonathan's order.
-      // The character-select sky keeps its stars and nebula glow only.)
+      // WHITE SPECKS — REMOVED (Jonathan's order): the small white
+      // speck Points layers (sky stars, Vale motes, forest specks)
+      // are not built at all — no ambient speck layer anywhere,
+      // on mobile or desktop.
+      // nebula sprites — STILL REMOVED (do NOT restore): the five
+      // giant soft-dot billboards (44–60 units wide, additive) that
+      // were meant as the character-select sky glow were added straight
+      // to the scene and NEVER hidden in Play mode — so in the world
+      // they hung as one giant light source over the circle plaza
+      // (they cluster around the origin at heights 6–22, exactly over
+      // the plaza), rotating to face the camera as it moved, washing
+      // the plaza's lighting and reading as a transparent speckled
+      // wall across the rim on his phone. That giant glow is the
+      // thing Jonathan ordered out and confirmed fixed.
+      // (the floating ringed planet stays REMOVED too.)
       /* ============ FLOATING ISLANDS (Jonathan's orders, latest
          revision) ============
          Real 3D islands hanging in the sky all around: grass-topped
@@ -2795,7 +2787,6 @@ body.guest-session #guestLoginBtn{display:inline-flex}
       }
       var enemySpawns = [];   // filled by the Vale build (training dummies)
       var braziers = [];
-      var valeMotes = null;
       (function buildValeTerrain(){
         var SEG = 128, SIZE = 400;
         var tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
@@ -2890,28 +2881,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         });
         // (the low warm sun glow that hung in the northern sky toward
         // the spider lair is REMOVED — Jonathan's order: no light
-        // source above the lair shining on it. The drifting atom
-        // motes below stay.)
-        var moteGeo = new THREE.BufferGeometry();
-        var mpos = new Float32Array(220*3), mseed = new Float32Array(220);
-        for (var mi2 = 0; mi2 < 220; mi2++){
-          mpos[mi2*3] = (Math.random()-0.5) * 62;
-          mpos[mi2*3+1] = 0.3 + Math.random() * 3.4;
-          mpos[mi2*3+2] = -46 - Math.random() * 62;
-          mseed[mi2] = Math.random() * 6.28;
-        }
-        moteGeo.setAttribute('position', new THREE.BufferAttribute(mpos, 3));
-        /* MOBILE BLACK DOTS (Jonathan's order — still there after the
-           star layer came out): the motes are the same soft-dot Points
-           class as the stars, and his phone renders every soft-dot
-           Points layer with the same dark-fringed specks. On touch
-           devices the motes are not built or drawn at all (the animate
-           loop already null-guards valeMotes); desktop keeps them. */
-        if (!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)){
-          valeMotes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ map:softDot, color:0xffd98a, size:0.13, transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending }));
-          valeMotes.userData.seed = mseed;
-          playGroup.add(valeMotes);
-        }
+        // source above the lair shining on it.)
       })();
 
       /* QI FLAG FACE (Jonathan's order — on ALL flags): one shared
@@ -5678,7 +5648,6 @@ body.guest-session #guestLoginBtn{display:inline-flex}
             archery shop — is fully resident and always drawn: turning
             the camera never loads or unloads anything. */
       var forestGroup = null, forestBuilt = false;
-      var forestFireflies = null;
       /* OCCLUDER FADE for the instanced forest: per-tree instance
          records, the per-quadrant instanced meshes, and the pool of
          translucent ghost trees that stand in for a tree while it
@@ -6082,27 +6051,6 @@ body.guest-session #guestLoginBtn{display:inline-flex}
           log.rotation.z = Math.PI / 2; log.rotation.y = lg[2]; log.castShadow = false;
           colliders.push({ x:lg[0], z:lg[1], r:1.15, noShot:true });
         });
-        // fireflies drifting over the whole forest
-        (function(){
-          /* MOBILE BLACK DOTS (Jonathan's order): same soft-dot Points
-             class as the stars and the Vale motes — not built or drawn
-             on touch devices, where his phone renders them as dark
-             specks; the forest code already null-guards forestFireflies.
-             Desktop keeps the fireflies. */
-          if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
-          var N = 340, pos = new Float32Array(N * 3);
-          for (var i = 0; i < N; i++){
-            var a = ernd() * Math.PI * 2, r = Math.sqrt(ernd()) * 170;   // fireflies drift across the whole 5× bowl now (was r76)
-            var x = Math.cos(a) * r, z = Math.sin(a) * r;
-            pos[i * 3] = x; pos[i * 3 + 1] = surfaceH(CX + x, CZ + z) + err2(0.5, 3.2); pos[i * 3 + 2] = z;
-          }
-          var geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-          forestFireflies = new THREE.Points(geo, new THREE.PointsMaterial({ map:softDot, color:0xaef2b0, size:0.34, transparent:true, opacity:0.6, depthWrite:false, blending:THREE.AdditiveBlending }));
-          forestFireflies.position.set(CX, 0, CZ);
-          forestFireflies.frustumCulled = false;
-          centre.add(forestFireflies);
-        })();
         // the forest's own wolves — they only exist once the forest does.
         // MORE WOLVES (Jonathan's order): the pack grows from five to
         // nine, the four new ones ranging deep into the new territory.
@@ -6337,10 +6285,6 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         if (!forestBannerShown && Math.hypot(px - FOREST.x, pz - FOREST.z) < FOREST.r + 8){
           forestBannerShown = true;
           showBanner('The Verdant Expanse — the great forest beyond the Vale', 3000);   // silent — no sound effect with area titles (Jonathan's order)
-        }
-        if (forestCentreShown && forestFireflies){
-          forestFireflies.rotation.y = t * 0.006;
-          forestFireflies.material.opacity = 0.5 + Math.sin(t * 1.7) * 0.18;
         }
         /* a fast camera swing runs the visibility pass NOW instead of
            waiting out the timer — turning must never outrun the
@@ -6743,6 +6687,18 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         playZoom = Math.max(0.5, Math.min(1.9, z));
         camDist = 13.5 * playZoom;
       }
+      /* MOBILE START ZOOM (Jonathan's order): on phones / touch the
+         in-game follow camera starts pulled back — not so close on
+         the avatar. Portrait screens crop the sides, so the desktop
+         distance (13.5) reads much tighter in game on mobile; phones
+         therefore start at 1.5× (≈20.3 units) while desktop keeps
+         starting at 1.0× (13.5). Pinch / wheel zoom is unchanged and
+         still runs the full 0.5–1.9 range from wherever it starts. */
+      function isMobilePlay(){
+        return !!((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth <= 900);
+      }
+      function defaultPlayZoom(){ return isMobilePlay() ? 1.5 : 1.0; }
+      setPlayZoom(defaultPlayZoom());
       var mouseState = { lmb:false, rmb:false };
       var velX = 0, velZ = 0;                  // smoothed horizontal velocity
       var jumpY = 0;                           // jump height above the terrain
@@ -7604,6 +7560,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
           key.color.set(0xffdfae);
           player.position.set(0, surfaceH(0, -38), -38); player.rotation.y = Math.PI;
           camYaw = 0; camPitch = 0.34; camSnap = true;
+          setPlayZoom(defaultPlayZoom());   // every entry starts at the device default — zoomed out on mobile, standard on desktop (see MOBILE START ZOOM above)
           mouseState.lmb = false; mouseState.rmb = false;
           velX = 0; velZ = 0; jumpY = 0;
           hintEl.textContent = 'W A S D move · A/D strafe · Hold RIGHT mouse to steer — camera and QI turn together, cursor hidden · Left-drag orbits camera · Space jumps · Q / E swap weapon (sword, bow, staff) · Your weapon auto-attacks the closest enemy in its range · F talks & interacts · Scroll zooms · Head EAST through East Valley to reach the Verdant Expanse';
@@ -7882,7 +7839,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
             cabPromptText.innerHTML = '';
             var cpb = document.createElement('b'); cpb.textContent = nearCab.title;
             cabPromptText.appendChild(cpb);
-            cabPromptText.appendChild(document.createTextNode(' — press E or tap Play'));
+            cabPromptText.appendChild(document.createTextNode(isMobilePlay() ? ' — tap Play' : ' — press E or tap Play'));
             cabPromptEl.classList.add('show');
           } else {
             cabPromptEl.classList.remove('show');
@@ -8328,11 +8285,11 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         var legPivots = [];
         [-1, 1].forEach(function(side){
           [0.30, 0.12, -0.06, -0.24].forEach(function(lz, li){
-            var piv = new THREE.Group(); piv.position.set(side * 0.16, 0.5, lz); g.add(piv);
-            var upper = cyl(piv, chitD, 0.028, 0.022, 0.52, side * 0.24, 0.10, 0, 5);
-            upper.rotation.z = side * 1.05; upper.castShadow = false;
-            var lower = cyl(piv, chitD, 0.02, 0.012, 0.55, side * 0.44, -0.14, 0, 5);
-            lower.rotation.z = side * 0.35; lower.castShadow = false;
+            var piv = new THREE.Group(); piv.position.set(side * 0.15, 0.38, lz); g.add(piv);   // LEGS MOVED DOWN (Jonathan's order): the pivots used to sit at y 0.5 — level with the body's centre — so the legs rooted into the TOP of the thorax and floated off it; at 0.38 they root into the body's lower side instead
+            var upper = cyl(piv, chitD, 0.028, 0.022, 0.50, side * 0.20, 0.07, 0, 5);
+            upper.rotation.z = -side * 1.23; upper.castShadow = false;   // the upper segment runs from INSIDE the body (its inner end is buried in the thorax, so the leg visibly grows out of it) out to the knee at (side*0.40, +0.14)
+            var lower = cyl(piv, chitD, 0.02, 0.012, 0.58, side * 0.51, -0.11, 0, 5);
+            lower.rotation.z = side * 0.41; lower.castShadow = false;   // the lower segment starts AT that same knee — the old segments' ends missed each other by ~0.2, leaving a visible gap — and reaches down to a foot at pivot y −0.38, i.e. ground level, so body → knee → ground is one connected leg
             legPivots.push(piv);
           });
         });
@@ -8494,8 +8451,8 @@ body.guest-session #guestLoginBtn{display:inline-flex}
       }
       /* ---- ENEMY SHOTS — the ranged attacks (Jonathan's orders):
          forest guardians hurl FOREST BLASTS (glowing green orbs),
-         goblins THROW THEIR SPEARS, and spiders SPIT VENOM — a
-         glowing acid-green glob. Each shot is aimed at where the
+         goblins THROW THEIR SPEARS, and spiders FIRE WEB SHOTS — a
+         silky white web net (see buildWebShot). Each shot is aimed at where the
          player stands when it is loosed — except the forest blast,
          which flies ~9 past that spot and bends gently after QI as
          he moves (it tracks a bit) — flies a shallow arc, dies on
@@ -8518,19 +8475,61 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         glow.scale.set(1.15, 1.15, 1); g.add(glow);
         return g;
       }
-      function buildVenomShot(){
+      /* ---- WEB SHOT (Jonathan's order): the spider's ranged attack
+         is no longer a glowing acid-green venom glob — it is a WEB
+         SHOT: a silky white net that flies face-first at QI, built
+         from a rim ring, radial spokes and sagging concentric rings
+         (each span dips back between spokes, like a real web), balled
+         around a small silk wad at the centre, with loose silk
+         strands streaming behind it. It spins and spreads a little
+         as it flies (see the venom branch in updateEnemyShots). The
+         shot's kind stays 'venom' on the wire and in the shot list —
+         only what it LOOKS like changed. ---- */
+      function buildWebShot(){
         var g = new THREE.Group();
-        var core = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshStandardMaterial({ color:0xc6ff4d, emissive:0x6ee312, emissiveIntensity:2.3, roughness:0.35 }));
-        g.add(core);
-        var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softDot, color:0x8dff2e, transparent:true, opacity:0.7, depthWrite:false, blending:THREE.AdditiveBlending }));
-        glow.scale.set(0.95, 0.95, 1); g.add(glow);
+        var silk = new THREE.MeshStandardMaterial({ color:0xf4f6ff, roughness:0.85 });
+        var silkDim = new THREE.MeshStandardMaterial({ color:0xc9d2e8, roughness:0.9 });
+        var wad = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 7), silk);   // the silk wad at the centre the net is balled around
+        wad.scale.set(1, 0.9, 0.9); g.add(wad);
+        var R = 0.30;
+        var webDisc = new THREE.Mesh(new THREE.CircleGeometry(R, 20), new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.10, depthWrite:false, side:THREE.DoubleSide }));
+        g.add(webDisc);   // a faint silk sheen across the net so the disc reads at a distance, not just its threads
+        var pts = [];
+        var SPOKES = 8;
+        for (var si = 0; si < SPOKES; si++){
+          var a = si / SPOKES * Math.PI * 2;
+          pts.push(0, 0, 0.01, Math.cos(a) * R, Math.sin(a) * R, 0);   // radial spokes, centre to rim
+        }
+        [0.11, 0.20, 0.275].forEach(function(rr){
+          var seg = 16;
+          for (var ri = 0; ri < seg; ri++){
+            var a1 = ri / seg * Math.PI * 2, a2 = (ri + 1) / seg * Math.PI * 2, am = (a1 + a2) / 2;
+            var sag = -0.035 * (1 - rr / R);   // each span sags back between its spokes
+            pts.push(Math.cos(a1) * rr, Math.sin(a1) * rr, 0, Math.cos(am) * rr, Math.sin(am) * rr, sag, Math.cos(am) * rr, Math.sin(am) * rr, sag, Math.cos(a2) * rr, Math.sin(a2) * rr, 0);
+          }
+        });
+        var webGeo = new THREE.BufferGeometry();
+        webGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        g.add(new THREE.LineSegments(webGeo, new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:0.95 })));
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(R, 0.014, 6, 24), silkDim));   // the rim ring (torus lies in the XY plane, face toward +Z — the way lookAt aims the shot)
+        var tpts = [];
+        for (var ti = 0; ti < 5; ti++){
+          var ta = ti / 5 * Math.PI * 2 + 0.4;
+          var bx = Math.cos(ta) * R * 0.8, by = Math.sin(ta) * R * 0.8;
+          tpts.push(bx, by, -0.02, bx * 0.55, by * 0.55, -0.34 - (ti % 3) * 0.09);   // loose strands streaming behind the net
+        }
+        var trailGeo = new THREE.BufferGeometry();
+        trailGeo.setAttribute('position', new THREE.Float32BufferAttribute(tpts, 3));
+        g.add(new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({ color:0xdfe6ff, transparent:true, opacity:0.8 })));
+        var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softDot, color:0xeaf0ff, transparent:true, opacity:0.30, depthWrite:false }));
+        glow.scale.set(0.85, 0.85, 1); g.add(glow);
         return g;
       }
       var enemyShots = [];
       function fireEnemyShot(en){
         var isBlast = en.kind === 'guardian' || en.kind === 'treant';   // the Worldroot Ancient hurls FOREST BALLS — the guardians' blast, grown huge (scaled up below)
-        var isVenom = !isBlast && en.kind === 'spider';   // spiders SPIT VENOM (Jonathan's order)
-        var m = isBlast ? buildBlastShot() : isVenom ? buildVenomShot() : buildSpearShot();
+        var isVenom = !isBlast && en.kind === 'spider';   // spiders FIRE WEB SHOTS (Jonathan's order — the shot kind stays 'venom', the look is a web net, see buildWebShot)
+        var m = isBlast ? buildBlastShot() : isVenom ? buildWebShot() : buildSpearShot();
         if (en.kind === 'treant') m.scale.setScalar(2.7);   // the boss's forest ball dwarfs a guardian's blast
         var sx = en.x, sz = en.z, sy = en.group.position.y + en.plateH * 0.6;
         /* SHARED TARGET: the shot is aimed at the enemy's current
@@ -8540,7 +8539,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         var shotLocal = !shotTgtUid || shotTgtUid === myNetUid();
         var tx = shotLocal ? player.position.x : en.tgtX, tz = shotLocal ? player.position.z : en.tgtZ, ty = shotLocal ? player.position.y + 1.05 : surfaceH(tx, tz) + 1.05;
         var d = Math.hypot(tx - sx, tz - sz);
-        var speed = isBlast ? 16 : isVenom ? 20 : 25;   // blasts are heavy and lobbed; venom flies mid-paced; spears fly flat and fast
+        var speed = isBlast ? 16 : isVenom ? 20 : 25;   // blasts are heavy and lobbed; the web shot flies mid-paced; spears fly flat and fast
         var travel = d;
         if (isBlast && d > 0.01){   // FOREST BLASTS TRAVEL FURTHER (Jonathan's order): the blast is aimed THROUGH QI — it flies ~9 units past where he stood when it was loosed, so it carries on past a dodge instead of dying on that spot, and its flight time stretches to match
           tx += (tx - sx) / d * 9; tz += (tz - sz) / d * 9; travel = d + 9;
@@ -8550,8 +8549,8 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         m.position.set(sx, sy, sz);
         scene.add(m);
         en.castT = 0.35;   // the throwing arm rears and hurls (see the gait pass in updateEnemy)
-        if (enemySharedActive()) netBroadcastEnemyShot(en, isBlast ? 'blast' : isVenom ? 'venom' : 'spear', sx, sy, sz, newShot.tx, newShot.tz, shotTgtUid);   // every other client draws this same spear / blast / venom glob flying
-        if (isBlast) sfxTone(300, 90, 0.25, 'sawtooth', 0.07); else if (isVenom) sfxTone(620, 170, 0.16, 'sawtooth', 0.05); else sfxTone(900, 300, 0.12, 'triangle', 0.045);
+        if (enemySharedActive()) netBroadcastEnemyShot(en, isBlast ? 'blast' : isVenom ? 'venom' : 'spear', sx, sy, sz, newShot.tx, newShot.tz, shotTgtUid);   // every other client draws this same spear / blast / web net flying
+        if (isBlast) sfxTone(300, 90, 0.25, 'sawtooth', 0.07); else if (isVenom) sfxTone(1500, 400, 0.08, 'triangle', 0.045); else sfxTone(900, 300, 0.12, 'triangle', 0.045);   // the web shot looses with a soft high thwip, not the old venom spit hiss
       }
       function shotPosAt(sh, k){
         return [sh.sx + (sh.tx - sh.sx) * k, sh.sy + (sh.ty - sh.sy) * k + Math.sin(k * Math.PI) * sh.arc, sh.sz + (sh.tz - sh.sz) * k];
@@ -8594,6 +8593,13 @@ body.guest-session #guestLoginBtn{display:inline-flex}
             if (sh.m.userData.spin){ sh.m.userData.spin.rotation.y = sh.t * 9; sh.m.userData.spin.rotation.z = sh.t * 4; }
           } else {
             sh.m.lookAt(p2[0], p2[1], p2[2]);
+            if (sh.kind === 'venom'){
+              /* WEB SHOT flight: the net spins on its facing axis and
+                 spreads a little wider as it flies, opening up to
+                 wrap its target instead of staying balled */
+              sh.m.rotateZ(sh.t * 7);
+              sh.m.scale.setScalar(0.85 + Math.min(1, sh.t) * 0.35);
+            }
           }
           var done = false, hit = false;
           if (!sh.visualOnly && !shTgtDead){
@@ -8843,7 +8849,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
          enemy update) picks a new point within ~5 of home every
          few seconds, so they prowl round their trees, and the
          leash (21 from home) brings them back if a fight drags
-         them off. They keep their venom spit and their point-blank
+         them off. They keep their web shot and their point-blank
          bite. Small ones are Level 1, the big ones Level 2.
          [x, z, scale, tier] — tier 0 small, 1 big. */
       [
@@ -9702,7 +9708,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
           if (typeof s.ts !== 'number' || now - s.ts > 4000) return;   // a shot is only worth drawing while it would still be in flight
           if (typeof s.sx !== 'number' || typeof s.tx !== 'number') return;
           var isBlast = s.k === 'blast', isArrow = s.k === 'arrow', isBolt = s.k === 'bolt', isVenom = s.k === 'venom';
-          var m = isArrow ? buildArrowMesh() : isBolt ? buildBoltMesh() : isBlast ? buildBlastShot() : isVenom ? buildVenomShot() : buildSpearShot();
+          var m = isArrow ? buildArrowMesh() : isBolt ? buildBoltMesh() : isBlast ? buildBlastShot() : isVenom ? buildWebShot() : buildSpearShot();
           var ty = (typeof s.ty === 'number') ? s.ty : surfaceH(s.tx, s.tz) + 1.05;
           var sy = (typeof s.sy === 'number') ? s.sy : surfaceH(s.sx, s.sz) + 1.6;
           var dist = Math.hypot(s.tx - s.sx, s.tz - s.sz);
@@ -11111,7 +11117,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
               var rsp = en.ranged ? 2.7 : 3.5;
               var stpR = steerAroundTrees(en, pdx/pd * rsp * dt, pdz/pd * rsp * dt); en.x += stpR[0]; en.z += stpR[1];
             } else if (pd <= 3.1 && en.kind === 'spider'){
-              /* a spider cornered point-blank BITES instead of spitting — the venom is its ranged weapon, not its only one */
+              /* a spider cornered point-blank BITES instead of shooting — the web shot is its ranged weapon, not its only one */
               en.state = 'attack';
               en.swingT -= dt;
               if (en.swingT <= 0){
@@ -11456,6 +11462,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         if (nearElder() && !questDialogEl.classList.contains('open') && !playerDead){
           var npcEl = document.getElementById('npcPromptText');
           var npcTxt = questState === 'ready' ? 'Elder Nucleus has a reward for you — press F to talk' : 'Talk to Elder Nucleus — press F';
+          if (isMobilePlay()) npcTxt = npcTxt.replace(' — press F to talk', '').replace(' — press F', '');   // phones have no F key — the Talk button in this pill IS the prompt on mobile (Jonathan's order)
           if (npcEl.textContent !== npcTxt) npcEl.textContent = npcTxt;
           npcP.classList.add('show');
         } else npcP.classList.remove('show');
@@ -11464,6 +11471,7 @@ body.guest-session #guestLoginBtn{display:inline-flex}
         var shopNear = nearArchery() ? 'Quantum Archery — the Life Tree shop • press F to upgrade your bow'
           : nearMagic() ? 'Quantum Arcana — the tower of staffs • press F to upgrade your staff'
           : nearForge() ? 'Quantum Forge — the sword smithy • press F to upgrade your sword' : '';
+        if (shopNear && isMobilePlay()) shopNear = shopNear.replace('press F', 'tap Shop');   // phones have no F key — say tap Shop on mobile (Jonathan's order)
         if (shopNear && !shopOpenNow && !playerDead){
           var shopEl = document.getElementById('shopPromptText');
           if (shopEl.textContent !== shopNear) shopEl.textContent = shopNear;
@@ -11474,14 +11482,6 @@ body.guest-session #guestLoginBtn{display:inline-flex}
           var fl2 = 0.9 + Math.sin(t * 11 + bz.ph) * 0.14 + Math.sin(t * 23 + bz.ph * 2) * 0.07;
           bz.s.scale.set(1.15 * fl2, 1.5 * fl2, 1);
           bz.l.intensity = 1.25 * fl2;
-        }
-        if (valeMotes){
-          var mp = valeMotes.geometry.attributes.position, ms = valeMotes.userData.seed;
-          for (var mi3 = 0; mi3 < ms.length; mi3++){
-            mp.setY(mi3, mp.getY(mi3) + Math.sin(t * 0.7 + ms[mi3]) * 0.0016);
-            mp.setX(mi3, mp.getX(mi3) + Math.cos(t * 0.4 + ms[mi3]) * 0.0012);
-          }
-          mp.needsUpdate = true;
         }
         if (targetEnemy) refreshTargetFrame();
         updatePlates();
