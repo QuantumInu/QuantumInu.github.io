@@ -1797,7 +1797,13 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
       var key = new THREE.DirectionalLight(0xfff1d6, 2.6);
       key.position.set(4.5, 7, 3.5);
       key.castShadow = true;
-      key.shadow.mapSize.set(1024, 1024);
+      /* PHONE PERF — SHADOW TRIM (Jonathan's approved lever): a phone
+         boots with a 512 shadow map, not 1024 — mobile GPUs pay for
+         every shadow texel from the very first frame, showcase
+         included. Desktop keeps its 1024. The in-world quality
+         system re-sizes from here (see qualityShadowSize). */
+      var shadowBootSize = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 512 : 1024;
+      key.shadow.mapSize.set(shadowBootSize, shadowBootSize);
       key.shadow.camera.left = -4; key.shadow.camera.right = 4;
       key.shadow.camera.top = 5; key.shadow.camera.bottom = -3;
       key.shadow.camera.far = 22; key.shadow.bias = -0.0004; key.shadow.radius = 4;
@@ -5370,9 +5376,16 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             B(cg, 1.15, 1.9, 0.85, bodyMat, 0, 0.95, 0);
             B(cg, 1.19, 0.36, 0.89, darkMat, 0, 1.74, 0);
             PL(cg, 1.05, 0.28, new THREE.MeshBasicMaterial({ map:marqueeTexture(name, accent), fog:false }), 0, 1.74, 0.455);
-            var bezel = B(cg, 1.06, 0.84, 0.05, darkMat, 0, 1.19, 0.36); bezel.rotation.x = -0.15;
-            var scr = PL(cg, 0.98, 0.72, new THREE.MeshBasicMaterial({ map:screenTexture(name, accent, motif), fog:false }), 0, 1.195, 0.395);   // BIGGER GLASS (Jonathan's order): the screen fills the cabinet's face now, so the game's artwork on it can actually be seen
-            scr.rotation.x = -0.15;
+            /* SCREEN FIX (Jonathan's order): the bezel and glass used to
+               sit at z 0.36 / 0.395, tilted back 0.15 rad — but the body
+               box's front face is at z 0.425, so both were BURIED inside
+               the solid body and the game's artwork never showed; all a
+               player saw where the screen should be was a slanted dark
+               panel. The bezel now stands proud of the body face and the
+               glass sits FLAT on its front — no tilt — so each cabinet's
+               screen shows its game's actual artwork, flat and readable. */
+            var bezel = B(cg, 1.06, 0.84, 0.06, darkMat, 0, 1.19, 0.43);
+            var scr = PL(cg, 0.98, 0.72, new THREE.MeshBasicMaterial({ map:screenTexture(name, accent, motif), fog:false }), 0, 1.195, 0.465);   // BIGGER GLASS (Jonathan's order): the screen fills the cabinet's face now, so the game's artwork on it can actually be seen
             var deck = B(cg, 1.05, 0.07, 0.44, darkMat, 0, 0.8, 0.5); deck.rotation.x = 0.16;
             var stick = cyl(cg, darkMat, 0.016, 0.016, 0.17, -0.3, 0.92, 0.52, 6); stick.rotation.x = 0.16; stick.castShadow = false;
             ball(cg, new THREE.MeshStandardMaterial({ color:0xd7342e, roughness:0.35 }), -0.3, 1.01, 0.535, 0.045, 1, 1, 1).castShadow = false;
@@ -10821,6 +10834,41 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           var pos = geo.attributes.position, col = [];
           var cGrassA = new THREE.Color(0x3a6a33), cGrassB = new THREE.Color(0x55853c), cRock = new THREE.Color(0x4d5468);
           var cAsphalt = new THREE.Color(0x2e3138), cWalk = new THREE.Color(0x75787f), cBlock = new THREE.Color(0x5a5e66), cPlaza = new THREE.Color(0x7e8087), cPlazaD = new THREE.Color(0x6b6d74), tc = new THREE.Color(), rimC = new THREE.Color(), cityC = new THREE.Color();
+          /* BUILDING APRONS (Jonathan's order — from his v234 phone
+             screenshot: grass STILL ran right up to a skyscraper's
+             walls, dragon standing on green at the tower's base):
+             the radial push-out alone could not fix that, because
+             the seam melt and the height gate still eat the urban
+             blend at individual buildings wherever they stand. So
+             every building in the city gets its OWN apron of full
+             city ground round its footprint — the Arcade and the
+             Club by their exact footprints, the two dealership-lot
+             towers by theirs, and every scatter-tower BLOCK by a
+             pad sized for the largest tower that can stand on it
+             (towers are 15–25 across, centred on their block, so a
+             pad of half 12.5 covers any of them, whichever blocks
+             the scatter actually fills). In the bake below an
+             apron is the LAST word on the urban blend — inside
+             footprint + 4 units of margin the ground is full city
+             colour, melting back over the 5 units past that — so
+             no grass can touch any building's base anywhere in
+             Quantum City, wherever the building sits. An open lot
+             simply wears its pad as paved block ground, the same
+             grey the street grid paints there. Colour only — no
+             height moves anywhere. */
+          var APRONS = [
+            { x:BUILDINGS.arcade.x, z:BUILDINGS.arcade.z, hx:BUILDINGS.arcade.hx, hz:BUILDINGS.arcade.hz },
+            { x:BUILDINGS.club.x, z:BUILDINGS.club.z, hx:BUILDINGS.club.hx, hz:BUILDINGS.club.hz },
+            { x:-281, z:-11, hx:12, hz:10.5 },   // the dealership lot's west tower (built below)
+            { x:-235, z:-11, hx:12, hz:10.5 }    // the dealership lot's east tower
+          ];
+          var APRON_BLOCKS = [-161, -115, -69, -23, 23, 69, 115, 161];   // the tower scatter's own block grid (see THE SKYSCRAPERS below)
+          for (var abi = 0; abi < APRON_BLOCKS.length; abi++) for (var abj = 0; abj < APRON_BLOCKS.length; abj++){
+            var ablx = APRON_BLOCKS[abi], ablz = APRON_BLOCKS[abj];
+            var abd = Math.sqrt(ablx * ablx + ablz * ablz);
+            if (abd < 48 || abd > 158) continue;   // the scatter's own ring: no towers inside the plaza ring or past the city floor's edge, so no aprons there either
+            APRONS.push({ x:CX + ablx, z:CZ + ablz, hx:12.5, hz:12.5 });
+          }
           for (var i = 0; i < pos.count; i++){
             var wx = pos.getX(i) + CX, wz = pos.getZ(i) + CZ;
             var wh = cityNodeH(wx, wz) + 0.05;   // the bake's node height (cityNodeH carries the -0.05 mesh offset; the mesh itself sits at y -0.05, like the other valleys' sheets)
@@ -10840,8 +10888,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
                entrance was. */
             var mixv = Math.max(0, Math.min(1, 0.5 + wh * 0.55 + Math.sin(wx * 1.3 + wz * 0.7) * 0.12 + (fp - 0.5) * 0.22));
             rimC.copy(cGrassA).lerp(cGrassB, mixv);
-            var rockAmt = sstep(6.5, 13, wh);
-            if (rockAmt > 0) rimC.lerp(cRock, rockAmt * 0.85);
+            var rockAmt = sstep(3.0, 17.0, wh);
+            if (rockAmt > 0) rimC.lerp(cRock, rockAmt * 0.85);   // SMOOTH GRASS END AT THE MOUNTAIN (Jonathan's order): the grass→rock melt used to run wh 6.5 → 13 — on the rim's steep faces that band is only a few units wide on the ground, so the grass stopped at the mountain in a hard line. The melt now starts low at the mountain's foot (wh 3) and climbs the whole slope (to wh 17): the grass thins out gradually into the rock with no line anywhere. Colour only — no height moves, and the low bowl floor (wh < 3) keeps its full grass exactly as before
             /* CITY COLOUR — the street grid over CONCRETE GREY
                (Jonathan's order: no white like snow anywhere in the
                city — streets, blocks, plaza and pedestal ground are
@@ -10899,8 +10947,30 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
                reached the concrete. The wobble is GONE: the blend is
                one clean smooth gradient, so the grass runs right up
                to the end of the solid grey and the two meet in a
-               smooth transition with no rough band between them. */
-            var bowlU = (1 - sstep(112, 188, dC)) * (1 - sstep(0.8, 5.5, wh));
+               smooth transition with no rough band between them.
+               GRASS PUSHED OUT TO THE MOUNTAIN'S EDGE (Jonathan's
+               refinement): the melt used to START at dC 112 — well
+               inside the bowl — so across the whole outer city
+               (the tower ring runs out to ~158, the Club stands at
+               ~117) the concrete was already part-melted into
+               grass, and the grass visually ENDED right at the
+               edges of the outer buildings and skyscrapers. The
+               melt now holds FULL city ground out to dC 170 —
+               past every building footprint in the bowl with
+               margin to spare (the flat pocket's dead-flat core
+               runs to ~180) — and only then melts, reaching zero
+               at dC 202, just past the bowl's rim (pocket edge
+               196, CITY.r 184) where the height gate above takes
+               over on the climb. The city ground around the
+               buildings stays city ground for longer, and the
+               grass now only begins in a ring at the mountain's
+               foot, close to the rim — one smooth gradient still,
+               no hard line anywhere. The hallway blend, the seam
+               melt and the Club forecourt override below are
+               untouched: at the mouth the seam gate still melts
+               the frontage to grass exactly as before. Colour
+               only — no height moves. */
+            var bowlU = (1 - sstep(170, 202, dC)) * (1 - sstep(0.8, 5.5, wh));
             var hallU = (1 - sstep(105, 252, lx)) * sstep(-160, -30, lx);
             var urban = Math.max(bowlU, hallU * bandW);
             urban = urban * urban * (3 - 2 * urban);
@@ -10949,6 +11019,46 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             var seamK = sstep(-200, -252, wx);
             var seamGate = 1 - (1 - sstep(30, 78, Math.abs(lz))) * (1 - seamK);
             urban *= seamGate;
+            /* CLUB FORECOURT — ROAD, NOT GRASS (Jonathan's order):
+               the seam melt above grass-tints the whole mouth
+               frontage, and Club Quantum stands right in it — so the
+               ground IN FRONT of the club (its east apron worst of
+               all, seamK ≈ 0.45 at its east wall) read as GRASS
+               where the Arcade's front — west of the feather, at
+               full concrete — reads as street. The club's forecourt
+               now stands OUTSIDE the melt: across the club's full
+               width, from its front face (z = -91.055, the shared
+               Arcade front line) south over the main street to the
+               far sidewalk's edge (local lz 8.5), the urban blend is
+               FULL — the ground in front of the club wears the same
+               road / sidewalk / block grid as every city street,
+               exactly like the Arcade's front. The override melts
+               back out over ~4 units at its east and west edges and
+               ~7 units past the far sidewalk, so the road gives way
+               to the frontage's grass tint as one smooth gradient —
+               no new hard edge anywhere, and the melt's work at the
+               seam itself (the hallway mouth, the flanking blocks,
+               the plaza-side view) is untouched. Colour only. */
+            var clubF = BUILDINGS.club, clubFrontZ = clubF.z + clubF.hz;
+            var fcX = sstep(clubF.x - clubF.hx - 5, clubF.x - clubF.hx - 1, wx) * (1 - sstep(clubF.x + clubF.hx + 1, clubF.x + clubF.hx + 5, wx));
+            var fcZ = sstep(clubFrontZ - 4, clubFrontZ, wz) * (1 - sstep(CZ + 8.5, CZ + 16, wz));
+            if (fcX * fcZ > urban) urban = fcX * fcZ;
+            /* BUILDING APRONS (see the APRONS table above): full
+               city ground inside every building's footprint plus a
+               4-unit margin, melting back over the 5 units past
+               that — applied AFTER the radial melt, the height
+               gate (inside bowlU) and the seam melt, so the apron
+               wins over all of them and grass never touches a
+               building's base, the Club's included. */
+            if (dC < 190){
+              var apW2 = 0;
+              for (var api = 0; api < APRONS.length; api++){
+                var AP2 = APRONS[api];
+                var aOut2 = Math.max(Math.abs(wx - AP2.x) - (AP2.hx + 4), Math.abs(wz - AP2.z) - (AP2.hz + 4));
+                if (aOut2 < 5){ var aw3 = 1 - sstep(0, 5, aOut2); if (aw3 > apW2) apW2 = aw3; }
+              }
+              if (apW2 > urban) urban = apW2;
+            }
             /* NO GHOSTED GRID (Jonathan's fix — the faint grey boxes
                themselves): even with the melt widened, the blend
                still passes through a band where the concrete stands
@@ -11383,19 +11493,20 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
          back up, with a 3s cooldown between changes so it can never
          oscillate visibly. */
       var QUALITY_STEPS = [
-        { name:'Low',    pr:0.8, shadow:512,  shadows:false },
+        { name:'Low',    pr:0.8, shadow:256,  shadows:false },   // PHONE PERF — SHADOW TRIM (Jonathan's approved lever): Low's shadow map halved to 256 (was 512) on top of Low already switching the sun's shadows off — the lightest tier now costs a mobile GPU the least shadow work of any step
         { name:'Medium', pr:0,   shadow:0,    shadows:true  },
         { name:'High',   pr:1.5, shadow:2048, shadows:true  }
       ];
       var qualityIdx = 0;
       var dynScale = 1, dynWarm = 0, dynWindow = 0, dynFrames = 0, dynGood = 0, dynCool = 0;
       function qualityCoarse(){ return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
-      function qualityPrCap(){ var q = QUALITY_STEPS[qualityIdx]; var cap = q.pr > 0 ? q.pr : (qualityCoarse() ? 1.0 : 1.15); if (qualityCoarse()) cap = Math.min(cap, 1.0); return cap; }   // LAG PACKAGE (phone resolution cap): on a phone the render ratio is hard-capped at 1.0 whatever the quality step — the old caps let phone GPUs fill up to 1.5× framebuffers, the single most expensive thing they were doing
-      function qualityShadowSize(){ var q = QUALITY_STEPS[qualityIdx]; if (q.shadow > 0) return qualityCoarse() ? Math.min(q.shadow, 512) : q.shadow; return qualityCoarse() ? 512 : 1024; }   // LAG PACKAGE (lighter shadows): on a phone the shadow map never exceeds 512 now (was up to 1024) — with the tighter sun box below it stays just as crisp where QI stands
+      function qualityLight(){ return qualityCoarse() || qualityIdx === 0; }   // PC LOW = THE PHONE PACKAGE (Jonathan's order): the light treatment the phones get — the 1.0 ratio hard cap, the 0.85× internal render scale, the 512-max shadow maps, the tight ±34 sun box and the 52-unit shadow-caster cutoff — now also applies on a desktop whenever LOW is the selected tier, so Low costs the same light load on every machine. Medium and High on PC are untouched (qualityLight is false for them there), and phones are untouched (coarse already made it true at every tier)
+      function qualityPrCap(){ var q = QUALITY_STEPS[qualityIdx]; var cap = q.pr > 0 ? q.pr : (qualityLight() ? 1.0 : 1.15); if (qualityLight()) cap = Math.min(cap, 1.0); return cap; }   // LAG PACKAGE (phone resolution cap): on a phone the render ratio is hard-capped at 1.0 whatever the quality step — the old caps let phone GPUs fill up to 1.5× framebuffers, the single most expensive thing they were doing. PC LOW takes the same cap now (see qualityLight)
+      function qualityShadowSize(){ var q = QUALITY_STEPS[qualityIdx]; if (q.shadow > 0) return qualityLight() ? Math.min(q.shadow, 512) : q.shadow; return qualityLight() ? 512 : 1024; }   // LAG PACKAGE (lighter shadows): on a phone the shadow map never exceeds 512 now (was up to 1024) — with the tighter sun box below it stays just as crisp where QI stands. PC LOW takes the same trim now (see qualityLight)
       function applyPixelRatio(){
         if (typeof mode === 'undefined' || mode !== 'play') return;
         var cap = Math.min(window.devicePixelRatio || 1, qualityPrCap());
-        renderer.setPixelRatio(Math.max(0.5, cap * dynScale * (qualityCoarse() ? 0.85 : 1)));   // LOAD PASS: on phones the internal render scale is 0.85× the cap and the browser upscales to the screen — desktop renders at full scale
+        renderer.setPixelRatio(Math.max(0.5, cap * dynScale * (qualityLight() ? 0.85 : 1)));   // LOAD PASS: on phones the internal render scale is 0.85× the cap and the browser upscales to the screen — desktop renders at full scale. PC LOW takes the phone 0.85× scale now too (see qualityLight); PC Medium / High still render at full scale
       }
       function applyQuality(){
         var q = QUALITY_STEPS[qualityIdx];
@@ -11405,6 +11516,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         key.castShadow = q.shadows;
         var ms = qualityShadowSize();
         if (key.shadow.mapSize.x !== ms){ key.shadow.mapSize.set(ms, ms); if (key.shadow.map){ key.shadow.map.dispose(); key.shadow.map = null; } }
+        var sbQ = qualityLight() ? 34 : 46;   // PC LOW = THE PHONE PACKAGE: the sun's shadow box follows the tier live — Low tightens it to the phone ±34 (the shading half of the phone treatment, matching setMode's entry value), Medium / High on PC keep ±46
+        if (key.shadow.camera.left !== -sbQ){ key.shadow.camera.left = -sbQ; key.shadow.camera.right = sbQ; key.shadow.camera.top = sbQ; key.shadow.camera.bottom = -sbQ; key.shadow.camera.updateProjectionMatrix(); }
         renderer.shadowMap.needsUpdate = true;   // LOAD PASS (frozen shadow maps): a changed shadow setup re-bakes once, not per frame
         applyPixelRatio();
       }
@@ -13377,7 +13490,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
              a phone) nothing needs to cast into it — casters switch
              off at range and back on up close */
           if (e.casters){
-            var wc = dc < (qualityCoarse() ? 52 : 64);
+            var wc = dc < (qualityLight() ? 52 : 64);   // PC LOW = THE PHONE PACKAGE: Low's shadow-caster cutoff is the phone 52 too, matching its ±34 sun box (see qualityLight); PC Medium / High keep 64
             if (wc !== e.castState){ e.castState = wc; for (var ci = 0; ci < e.casters.length; ci++) e.casters[ci].castShadow = wc; }
           }
         }
@@ -14993,7 +15106,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
              a phone the box tightens to ±34 — fewer casters rendered
              into a smaller map, and the shadows around QI get denser
              texels, not sparser. */
-          var sunBox = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 34 : 46;
+          var sunBox = qualityLight() ? 34 : 46;   // PC LOW = THE PHONE PACKAGE: Low on a desktop enters the world with the phone ±34 box too (see qualityLight) — applyQuality keeps the same box in step when the tier changes mid-session
           key.shadow.camera.left = -sunBox; key.shadow.camera.right = sunBox;
           key.shadow.camera.top = sunBox; key.shadow.camera.bottom = -sunBox;
           key.shadow.camera.near = 1; key.shadow.camera.far = 150;
@@ -15021,8 +15134,9 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           menuSkyWanted = true; syncMenuSky();   // MENU SKY: back on the character-select screen, the flat menu backdrop returns
           for (var siMenu = 0; siMenu < skyIsles.length; siMenu++) skyIsles[siMenu].g.visible = false;   // floating platforms removed from the menu / log-in screen (Jonathan's order)
           scene.fog.density = 0.028;
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 0.85 : 1.5));   // LOAD PASS: the phone 0.85× internal render scale (see the renderer setup) restored with the showcase
-          if (key.shadow.mapSize.x !== 1024){ key.shadow.mapSize.set(1024, 1024); if (key.shadow.map){ key.shadow.map.dispose(); key.shadow.map = null; } }   // undo the phone in-world shadow trim
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityLight() ? 0.85 : 1.5));   // LOAD PASS: the phone 0.85× internal render scale (see the renderer setup) restored with the showcase. PC LOW keeps the phone scale on character select too now (see qualityLight); PC Medium / High go back to 1.5 as before
+          var showShadowSize = qualityLight() ? 512 : 1024;   // PHONE PERF — SHADOW TRIM (Jonathan's approved lever): the showcase restore no longer undoes the phone trim — a phone keeps its 512 shadow map on character select too; only desktop goes back to 1024. PC LOW keeps the 512 trim on the showcase too now (see qualityLight)
+          if (key.shadow.mapSize.x !== showShadowSize){ key.shadow.mapSize.set(showShadowSize, showShadowSize); if (key.shadow.map){ key.shadow.map.dispose(); key.shadow.map = null; } }
           key.castShadow = true;   // undo a Low-quality shadow-off from the world
           key.position.set(4.5, 7, 3.5); key.target.position.set(0, 0, 0); key.target.updateMatrixWorld();   // undo the in-world sun follow — the showcase sun sits where it always has
           renderer.shadowMap.needsUpdate = true;   // LOAD PASS (frozen shadow maps): bake the showcase shadows once on return — animate() re-bakes them on a slow timer while QI idles
@@ -18775,6 +18889,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         try {
           if (!portraitRenderer){
             portraitRenderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
+            portraitRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // PHONE PERF — RENDER SCALE CAP (Jonathan's approved lever): this renderer had NO cap and drew at full device resolution (3× on many phones for a 144px portrait) — now capped at 1.5× like the main renderer's desktop cap
             portraitRenderer.setSize(144, 144);
             portraitRenderer.outputEncoding = THREE.sRGBEncoding;
             portraitRenderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -18840,6 +18955,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           if (typeof buildPeerAvatar !== 'function') return '';
           if (!portraitRenderer){
             portraitRenderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
+            portraitRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // PHONE PERF — RENDER SCALE CAP (Jonathan's approved lever): same 1.5× cap as the other portrait renderer — never full device resolution
             portraitRenderer.setSize(144, 144);
             portraitRenderer.outputEncoding = THREE.sRGBEncoding;
             portraitRenderer.toneMapping = THREE.ACESFilmicToneMapping;
