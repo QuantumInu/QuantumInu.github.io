@@ -14374,6 +14374,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
            angle itself never grows without bound either — wrapping
            is invisible: the facing is identical. */
         var plActive = false;
+        var plRaw = false;          // the CURRENT lock session delivers RAW (unadjusted) movement — set from the lock request's outcome below
+        var plRawPending = false;   // the in-flight lock request asked for raw input and was granted it
         function normYaw(){
           if (camYaw > Math.PI * 4 || camYaw < -Math.PI * 4) camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
         }
@@ -14397,10 +14399,32 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
            there matches too. */
         var lookPct = 150;
         var lookSpeed = 0.0092 * lookPct / 100;
+        /* ---- WINDOWS SPEED NORMALIZATION (Jonathan's report: at the
+           same % the camera runs FASTER on Windows than on Mac — Mac
+           is right and stays untouched). The % multiplies whatever the
+           OS hands over, and Windows hands over more: its pointer
+           speed setting plus "Enhance pointer precision" acceleration
+           inflate every OS-adjusted movement value, while macOS's
+           curve is far flatter. Where RAW input is in effect (pointer
+           lock granted unadjustedMovement) the counts are pure sensor
+           counts on both systems and need no correction; everywhere
+           else — the no-lock fallback drag, a plain (adjusted) lock,
+           the select-screen orbit — Windows deltas are scaled by
+           WIN_ADJ so the same % lands at the Mac feel. Every
+           non-Windows platform scales by exactly 1 in every path:
+           Mac behaviour is precisely what it was. ---- */
+        var isWin = false;
+        try { isWin = (navigator.userAgentData && navigator.userAgentData.platform === 'Windows') || /Win/.test(navigator.platform || '') || /Windows/.test(navigator.userAgent || ''); } catch(e){ isWin = false; }
+        var WIN_ADJ = 0.6;
+        function lookScale(rawPath){
+          if (!isWin) return 1;
+          if (rawPath && plRaw) return 1;   // raw counts are already platform-pure — no correction
+          return WIN_ADJ;
+        }
         function setLookPct(p){
           lookPct = Math.max(40, Math.min(250, Math.round(p)));
           lookSpeed = 0.0092 * lookPct / 100;
-          controls.rotateSpeed = lookSpeed * (renderer.domElement.clientHeight || window.innerHeight) / (Math.PI * 2);   // OrbitControls turns 2π·rotateSpeed per viewport-height of drag — this makes its rad/px exactly lookSpeed
+          controls.rotateSpeed = lookSpeed * (renderer.domElement.clientHeight || window.innerHeight) / (Math.PI * 2) * (isWin ? WIN_ADJ : 1);   // OrbitControls turns 2π·rotateSpeed per viewport-height of drag — this makes its rad/px exactly lookSpeed (×WIN_ADJ on Windows only: its drags read OS-adjusted clientX deltas, the same inflation the play camera corrects — Mac's value is unchanged)
           var lv = document.getElementById('lookSpeedVal'); if (lv) lv.textContent = lookPct + '%';
           var lr = document.getElementById('lookSpeedRange'); if (lr && Number(lr.value) !== lookPct) lr.value = lookPct;
         }
@@ -14429,11 +14453,14 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         }
         function tryPointerLock(){
           if (document.pointerLockElement === el) return;
+          plRawPending = false;
           try {
             var p = el.requestPointerLock({ unadjustedMovement:true });
-            if (p && p.catch) p.catch(function(){
+            if (p && p.then) p.then(function(){ plRawPending = true; if (plActive) plRaw = true; }, function(){
+              // the raw request was refused (platform without raw support, or Chrome's re-lock cooldown right after the last exit): fall back to a plain lock — adjusted input, which lookScale corrects for on Windows
               try { var p2 = el.requestPointerLock(); if (p2 && p2.catch) p2.catch(function(){}); } catch(e){}
             });
+            else if (p && p.catch) p.catch(function(){});
           } catch(e){
             try { var p3 = el.requestPointerLock(); if (p3 && p3.catch) p3.catch(function(){}); } catch(e2){}
           }
@@ -14443,13 +14470,14 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         }
         document.addEventListener('pointerlockchange', function(){
           plActive = document.pointerLockElement === el;
+          if (plActive) plRaw = plRawPending; else { plRaw = false; plRawPending = false; }
         });
-        document.addEventListener('pointerlockerror', function(){ plActive = false; });
+        document.addEventListener('pointerlockerror', function(){ plActive = false; plRaw = false; plRawPending = false; });
         document.addEventListener('mousemove', function(e){
           if (!plActive || mode !== 'play' || !(mouseState.rmb || mouseState.lmb)) return;   // BOTH buttons drive look from this one raw movementX path — that is what makes their speeds identical
           var mdx = e.movementX || 0, mdy = e.movementY || 0;
           if (!mdx && !mdy) return;
-          applyLook(mdx, mdy);
+          applyLook(mdx * lookScale(true), mdy * lookScale(true));   // lookScale is 1 everywhere except Windows on adjusted (non-raw) input; drag.moved below keeps the RAW pixels, so the click-vs-drag threshold means the same thing on every platform
           if (drag) drag.moved += Math.abs(mdx) + Math.abs(mdy);
           if (typeof dlgDrag !== 'undefined' && dlgDrag) dlgDrag.moved = (dlgDrag.moved || 0) + Math.abs(mdx) + Math.abs(mdy);
         });
@@ -14468,18 +14496,39 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             player.rotation.y = camYaw + Math.PI;   // mouselook starts: QI faces the camera's forward NOW
             tryPointerLock();   // endless spin: raw mouse movement, no screen edge to hit
           }
-          if (drag) return;   // a second button joining mid-drag only updates the button state (both-buttons run)
+          if (drag && !(e.buttons & (drag.button === 0 ? 1 : 2))) drag = null;   // the recorded drag's button is NOT physically down (its release was eaten somewhere) — the stale drag dies here instead of hijacking this press
+          if (drag || dlgDrag) return;   // a second button joining mid-drag only updates the button state (both-buttons run) — and never starts a second drag record for the same pointer
           drag = { id:e.pointerId, button:e.button, lx:e.clientX, ly:e.clientY, sx:e.clientX, sy:e.clientY, t:performance.now(), moved:0 };   // sx/sy = the press point: under pointer lock clientX freezes, so a short click's target raycast must use where the press STARTED
           try { el.setPointerCapture(e.pointerId); } catch(err){}
         });
-        el.addEventListener('pointermove', function(e){
+        /* The canvas drag is driven from a WINDOW capture listener,
+           not from the canvas (WINDOWS DRAG FIX — Jonathan's report:
+           click-and-drag, either button, often didn't grab at all).
+           Two Windows traps killed the old canvas-only tracking:
+           asking for pointer lock makes the browser hand pointer
+           capture over, and when the lock is then REFUSED (Chrome
+           enforces a cooldown after every lock exit, so during
+           active play most quick re-drags are refused) the capture
+           is simply gone — from then on the canvas only saw moves
+           that happened to land on the bare canvas, and any move
+           over a HUD element went to the HUD instead: the camera
+           stopped answering mid-drag, or never started. A capture-
+           phase window listener sees every move in the window
+           whatever element it targets and whatever capture state the
+           pointer is in, so the drag can never be starved. The
+           deltas are applied UNGATED: under a real pointer lock
+           clientX is frozen, the deltas read 0 and the movementX
+           path above drives the spin — no double-drive; with no
+           lock the deltas are real and the drag answers. One path,
+           whichever way the browser delivers the movement. */
+        window.addEventListener('pointermove', function(e){
           if (mode !== 'play' || !drag || e.pointerId !== drag.id) return;
           var dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
           drag.lx = e.clientX; drag.ly = e.clientY;
           drag.moved += Math.abs(dx) + Math.abs(dy);
-          if (!plActive) applyLook(dx, dy);   // while pointer-locked, the movementX path above drives the spin — clientX is frozen under lock
-        });
-        function endP(e){
+          applyLook(dx * lookScale(false), dy * lookScale(false));
+        }, true);
+        function endP(e, isCancel){
           if (e.pointerType === 'mouse'){
             if (e.button === 0) mouseState.lmb = false;
             if (e.button === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
@@ -14487,14 +14536,14 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           }
           if (drag && e.pointerId === drag.id){
             var was = drag; drag = null;
-            if (mode === 'play' && was.moved < 6 && performance.now() - was.t < 450){
+            if (mode === 'play' && !isCancel && was.moved < 6 && performance.now() - was.t < 450){
               handleClick(was.sx != null ? was.sx : e.clientX, was.sy != null ? was.sy : e.clientY, was.button);
               window.__pickStamp = { t:performance.now(), x:(was.sx != null ? was.sx : e.clientX), y:(was.sy != null ? was.sy : e.clientY) };   // stamp the handled press so the independent click path below never fires handleClick twice for the same press
             }
           }
         }
         el.addEventListener('pointerup', endP);
-        el.addEventListener('pointercancel', endP);
+        el.addEventListener('pointercancel', function(e){ endP(e, true); });   // a cancel is the browser taking the gesture back — it ends the drag but is never a click
         /* DESKTOP CLICK-TO-TARGET (Jonathan's order): left-clicking
            an enemy on desktop targets it, exactly like tapping it on
            a phone. The endP path above already routes short presses
@@ -14530,43 +14579,97 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           }
           if (drag && e.pointerId === drag.id) drag = null;
         });
-        /* Mouselook THROUGH dialogues (Jonathan's order): when a window
-           or dialogue is open its overlay covers the canvas, so the
-           canvas never sees the right mouse. This window-level path
-           picks up a right-button drag that starts anywhere else —
-           over a dialogue, a panel, the HUD — and runs the exact same
-           1:1 mouselook, so the camera always answers the right mouse.
-           (Clicks on buttons/inputs are untouched: only right-button
-           drags engage, and only off-canvas ones — the canvas path
-           above handles its own.) */
+        /* RELEASE FINALIZER (window, capture phase): the FIRST
+           release handler to run for any mouse release anywhere in
+           the window — no element below can swallow it or stop it
+           before it runs — and it does the same endP bookkeeping as
+           the canvas, so a button release is honoured wherever it
+           lands: over a panel, over the HUD, off the canvas,
+           anywhere. A drag can no longer stay latched because its
+           release went somewhere the canvas never saw. endP is
+           idempotent, so the canvas and window handlers that run
+           after this one simply find the work already done. */
+        window.addEventListener('pointerup', function(e){ if (e.pointerType === 'mouse') endP(e); }, true);
+        window.addEventListener('pointercancel', function(e){ if (e.pointerType === 'mouse') endP(e, true); }, true);
+        /* Camera drags that start OFF the canvas (Jonathan's orders:
+           mouselook through dialogues — and the Windows drag fix:
+           a press landing on a HUD overlay or a panel instead of the
+           bare canvas often never grabbed at all, LEFT button
+           included, because the canvas never saw the press). This
+           window-level path picks up a drag that starts anywhere the
+           canvas can't see — over a dialogue, a panel, the HUD —
+           for BOTH buttons, runs the exact same 1:1 look, and takes
+           POINTER CAPTURE on the canvas once the drag is under way,
+           holding it to the release, so moves and the release are
+           delivered to the game no matter where the pointer wanders
+           or lets go: the grab can't be lost and the release can't
+           be eaten. Real controls keep their
+           clicks: presses on buttons, links, form fields, the map,
+           other canvases and the joystick never start a camera drag
+           (a right press still drags from anywhere except text
+           fields, as before — right-clicking never activates a
+           button anyway). The canvas path above handles presses on
+           the canvas itself. */
         var dlgDrag = null;
         window.addEventListener('pointerdown', function(e){
-          if (typeof worldEntering !== 'undefined' && worldEntering) return;   // the black loading screen owns the mouse — no mouselook through it
-          if (mode !== 'play' || e.pointerType !== 'mouse' || e.button !== 2) return;
-          if (e.target === el) return;
-          var dtag = (e.target && e.target.tagName) || '';
-          if (dtag === 'INPUT' || dtag === 'TEXTAREA' || dtag === 'SELECT') return;
-          mouseState.rmb = true;
-          document.body.style.cursor = 'none';
-          dlgDrag = { id:e.pointerId, lx:e.clientX, ly:e.clientY };
-          player.rotation.y = camYaw + Math.PI;
+          if (typeof worldEntering !== 'undefined' && worldEntering) return;   // the black loading screen owns the mouse — no camera drags through it
+          if (mode !== 'play' || e.pointerType !== 'mouse') return;
+          if (e.button !== 0 && e.button !== 2) return;
+          if (e.target === el) return;   // the canvas path above owns presses on the canvas
+          var tgt = e.target;
+          if (!tgt || !tgt.tagName) return;
+          if (tgt.tagName === 'CANVAS') return;   // the map and the portraits run their own drags
+          if (tgt.closest && (tgt.closest('#mapModal') || tgt.closest('#joyBase'))) return;   // the map pans itself; the stick drives QI, not the camera
+          if (tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) return;   // never drag out of a text field, either button
+          if (e.button === 0 && tgt.closest && tgt.closest('button, a')) return;   // a left press on a button or a link is a CLICK, not a camera drag
+          if (e.button === 0){
+            mouseState.lmb = true;
+          } else {
+            mouseState.rmb = true;
+            document.body.style.cursor = 'none';
+            el.style.cursor = 'none';
+            player.rotation.y = camYaw + Math.PI;   // mouselook starts: QI faces the camera's forward NOW
+          }
+          if (drag || dlgDrag) return;   // a drag for this pointer is already running (started on the canvas, or the other button joined first) — its path drives; never two drag records for one pointer
+          dlgDrag = { id:e.pointerId, button:e.button, lx:e.clientX, ly:e.clientY, moved:0, cap:false };
           tryPointerLock();   // endless spin works over dialogues too
         }, true);
         window.addEventListener('pointermove', function(e){
           if (!dlgDrag || e.pointerId !== dlgDrag.id) return;
           var ddx = e.clientX - dlgDrag.lx, ddy = e.clientY - dlgDrag.ly;
           dlgDrag.lx = e.clientX; dlgDrag.ly = e.clientY;
-          if (!plActive) applyLook(ddx, ddy);   // while pointer-locked, the movementX path drives the spin
+          dlgDrag.moved += Math.abs(ddx) + Math.abs(ddy);
+          if (!dlgDrag.cap && dlgDrag.moved > 4){ dlgDrag.cap = true; try { el.setPointerCapture(e.pointerId); } catch(err){} }   // capture is taken only once this is unmistakably a DRAG, then held to the release: a plain click never captures, so its click still lands on the element that was pressed — but a real drag's grab can no longer be lost and its release can no longer be eaten, wherever the pointer is
+          applyLook(ddx * lookScale(false), ddy * lookScale(false));   // while pointer-locked clientX is frozen (0 deltas) and the movementX path drives the spin; if the lock was refused these deltas are real — either way the camera answers
         }, true);
         window.addEventListener('pointerup', function(e){
           if (dlgDrag && e.pointerId === dlgDrag.id){
-            dlgDrag = null;
-            if (e.button === 2){ mouseState.rmb = false; document.body.style.cursor = ''; exitPointerLock(); }
+            var db = dlgDrag.button; dlgDrag = null;
+            if (e.button === 0) mouseState.lmb = false;
+            if (e.button === 2 || db === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
+            if (!mouseState.lmb && !mouseState.rmb) exitPointerLock();   // keep the lock while the OTHER button is still held (both-buttons run)
           }
         }, true);
+        window.addEventListener('pointercancel', function(e){
+          if (dlgDrag && e.pointerId === dlgDrag.id){
+            var cb2 = dlgDrag.button; dlgDrag = null;
+            if (cb2 === 0) mouseState.lmb = false;
+            if (cb2 === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
+            if (!mouseState.lmb && !mouseState.rmb) exitPointerLock();
+          }
+        }, true);
+        /* The context menu is swallowed EVERYWHERE in play (window
+           capture, every target — the canvas's own handler is the
+           same rule for the canvas itself). On Windows the menu
+           opens on right-button RELEASE: if it ever got through, the
+           release would be delivered to the menu instead of the page
+           and the camera drag would latch stuck. With the menu
+           unable to open during play, that eaten release can never
+           happen. (It is NOT used as a release signal — on macOS the
+           event fires on the press itself; it only ever swallows.) */
         window.addEventListener('contextmenu', function(e){
-          if (mode === 'play' && e.target !== el) e.preventDefault();
-        });
+          if (mode === 'play') e.preventDefault();
+        }, true);
         el.addEventListener('wheel', function(e){
           if (mode !== 'play') return;
           e.preventDefault();
@@ -14629,7 +14732,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           if (!(e.buttons & 1) && mouseState.lmb) mouseState.lmb = false;
           if (!(e.buttons & 2) && mouseState.rmb){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
           if (drag && ((drag.button === 0 && !(e.buttons & 1)) || (drag.button === 2 && !(e.buttons & 2)))) drag = null;   // drop a drag only when ITS button is physically up — a both-buttons run keeps its drag when one button is let go
-          if (dlgDrag && !(e.buttons & 2)) dlgDrag = null;
+          if (dlgDrag && !(e.buttons & (dlgDrag.button === 0 ? 1 : 2))) dlgDrag = null;   // same rule for off-canvas drags: dropped only when ITS button is physically up
         }
         window.addEventListener('pointermove', reconcileMouse, true);
         window.addEventListener('pointerdown', reconcileMouse, true);
