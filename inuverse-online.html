@@ -305,7 +305,7 @@
 /* ===== FULL FRONT END — WoW-style ===== */
 .caption,#panel,#deck,#panelToggle,.hint{display:none!important}
 :root{--gold:#c9a86a;--gold2:#f5d78a;--parch:#e8dcc0}
-#charSelect{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 30%,rgba(20,30,70,.18),rgba(2,4,12,.82) 75%);font-family:Georgia,serif;pointer-events:none;overflow:hidden}
+#charSelect{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:transparent;font-family:Georgia,serif;pointer-events:none;overflow:hidden}   /* NO VEIL OVER THE SHOWCASE (Jonathan's order): this layer used to carry a translucent radial gradient (rgba(20,30,70,.18) at the centre deepening to rgba(2,4,12,.82)) — but #charSelect stacks ABOVE the WebGL canvas, so that gradient was never a backdrop behind QI, it was a tinted sheet IN FRONT of him and the platform: the "invisible filter / soft screen" he reported over the character in the menu. The layer is transparent now — the menu's nebula backdrop is the in-scene flat backdrop plane, and the hero and platform render crisp and clear with nothing over them. The panels keep their own backgrounds, unchanged. */
 /* charSelect star-dot layer REMOVED ENTIRELY (Jonathan's order): the
    ::before pseudo-element tiled five radial-gradient soft white dots
    (1–2px) across the whole character-select screen — this was the
@@ -314,22 +314,20 @@
    specks across the sky/background on desktop, black dots/lines on
    mobile. The ::before rule is gone on every device — the specks
    do NOT come back.
-   LOGIN SCREEN = EXACT PRE-VOID STATE (Jonathan's order): this
-   menu is restored to precisely how it was before the Shadow
-   Dungeon black-void change was ever made — the values above and
-   below are the pre-void ones verbatim (the single soft radial on
-   #charSelect, near-transparent at the centre so QI stands in
-   front of the gradient bright and clear, and the five ::after
-   nebula colour washes: purple / blue / pink / teal / gold, with
-   NO full-screen linear wash and NO dark vignette over the
-   character). A re-created gradient with extra overlay layers
-   sat ON TOP of the 3D avatar and hazed it indigo — that is NOT
-   this state. The 3D scene behind this screen is the pre-void
-   near-black 0x05070f with fog 0x070a1a (see the scene setup).
-   This belongs to the login / character-select screen ONLY — the
+   VEIL REMOVED (Jonathan's later order, supersedes the pre-void
+   restoration note that used to stand here): the #charSelect
+   background radial and the five ::after nebula washes were
+   believed to sit BEHIND the avatar, but #charSelect stacks above
+   the canvas, so they painted OVER QI and the platform — the
+   "invisible filter / soft screen" he reported in front of the
+   character. Both are gone (see the two rules above and below):
+   nothing translucent covers the showcase any more; the menu's
+   nebula is the in-scene backdrop plane behind the hero, and the
+   scene backdrop colour stays the near-black 0x05070f. This
+   belongs to the login / character-select screen ONLY — the
    outdoor sky image and the Shadow Dungeon's black void are
    untouched. */
-#charSelect::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 62% 44% at 16% 20%,rgba(124,58,237,.36),rgba(124,58,237,0) 70%),radial-gradient(ellipse 56% 42% at 85% 16%,rgba(34,140,220,.32),rgba(34,140,220,0) 70%),radial-gradient(ellipse 72% 52% at 74% 84%,rgba(190,60,140,.22),rgba(190,60,140,0) 70%),radial-gradient(ellipse 48% 36% at 28% 80%,rgba(20,180,200,.18),rgba(20,180,200,0) 70%),radial-gradient(ellipse 40% 30% at 50% 26%,rgba(245,215,138,.12),rgba(245,215,138,0) 70%)}
+#charSelect::after{content:none}   /* NEBULA WASHES REMOVED (Jonathan's order, same veil fix as the #charSelect background above): the five ::after radial colour washes (purple / blue / pink / teal / gold) also painted OVER the canvas — the gold wash sat right over the hero's head — softening and tinting the character and platform. The menu's colour now comes from the in-scene nebula backdrop alone, behind the hero, and nothing translucent covers the showcase. */
 .cs-top,.cs-main,.cs-bottom{position:relative;z-index:1}
 #charSelect.hidden{display:none}
 .cs-top{text-align:center;padding:8px 16px 2px;pointer-events:none}
@@ -6898,8 +6896,8 @@ three/build/three.module.js:
       /* (the initial syncMenuSky() runs just after the camera is
          created below — the backdrop is a child of the camera, so
          it cannot be attached or laid out before the camera exists) */
-      scene.background = new THREE.Color(0x05070f);   // PRE-VOID LOGIN STATE (Jonathan's order): the character-select screen's backdrop is exactly what it was before the Shadow Dungeon void change — near-black 0x05070f in the scene, with the menu gradient carried by the #charSelect CSS layers (soft centre radial + nebula washes), so the avatar renders IN FRONT of the gradient, bright and clear. The sky dome (built in buildPlaza) wears the nebula image over the outdoor world, and pure black is the backdrop inside the Shadow Dungeon (see the animate loop)
-      scene.fog = new THREE.FogExp2(0x070a1a, 0.028);
+      scene.background = new THREE.Color(0x05070f);   // the character-select screen's scene backdrop colour: near-black 0x05070f — the visible menu background is the in-scene nebula backdrop plane (a child of the camera, behind the hero), NOT a CSS layer: the old #charSelect gradient + ::after washes that used to be described here painted OVER the canvas and veiled the avatar (the "soft screen" Jonathan reported) and are removed (see the #charSelect rules). The sky dome (built in buildPlaza) wears the nebula image over the outdoor world, and pure black is the backdrop inside the Shadow Dungeon (see the animate loop)
+      scene.fog = new THREE.FogExp2(0x070a1a, 0.007);   // SHOWCASE FOG (veil fix): the page loads into the menu, and the menu's fog density used to be 0.028 — at that strength the platform disc and the hero himself were fogged toward dark blue, the in-scene half of the "soft screen" over the character. 0.007 keeps a whisper of depth on the stage while the hero and platform render crisp (the backdrop plane is fog:false and was never fogged; the world the old density might have hidden is invisible in the menu anyway). setMode('showcase') restores this same value; Play keeps its own 0.0062 world density
 
       var camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 1200);
       camera.position.set(4.4, 3.0, 6.0);   // matches VIEWS.hero — the pulled-back default framing
@@ -19567,6 +19565,8 @@ three/build/three.module.js:
         var plActive = false;
         var plRaw = false;          // the CURRENT lock session delivers RAW (unadjusted) movement — set from the lock request's outcome below
         var plRawPending = false;   // the in-flight lock request asked for raw input and was granted it
+        var plFbX = null, plFbY = null;   // LOCKED FALLBACK TRACKING (Windows fix): the last clientX/clientY the locked mousemove stream itself reported — used only when an event arrives with movementX/Y of 0 (see the driver below)
+        var plReqAt = 0;   // when the current lock request was made — the engage window (request → pointerlockchange) is a protected grace for a newborn drag: release paths that fire inside it (a press-time contextmenu, the capture-handover pointercancel) are the lock's own bookkeeping, never a real release (see the contextmenu and pointercancel handlers)
         function normYaw(){
           if (camYaw > Math.PI * 4 || camYaw < -Math.PI * 4) camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
         }
@@ -19666,6 +19666,7 @@ three/build/three.module.js:
         }
         function tryPointerLock(){
           if (document.pointerLockElement === el) return;
+          plReqAt = performance.now();   // the engage window opens: release paths stand down for the drag that asked for this lock until it lands (see plReqAt above)
           plRawPending = false;
           try {
             var p = el.requestPointerLock({ unadjustedMovement:true });
@@ -19683,6 +19684,7 @@ three/build/three.module.js:
         }
         document.addEventListener('pointerlockchange', function(){
           plActive = document.pointerLockElement === el;
+          plFbX = null; plFbY = null;   // a new lock (or its loss) restarts the clientX fallback tracking from the next event — no stale delta across locks
           if (plActive) plRaw = plRawPending; else { plRaw = false; plRawPending = false; }
           /* LOCK LOST MID-DRAG = DRAG OVER (Windows stuck-drag fix):
              when the lock drops out from under a live drag — Esc,
@@ -19711,10 +19713,34 @@ three/build/three.module.js:
         });
         document.addEventListener('pointerlockerror', function(){ plActive = false; plRaw = false; plRawPending = false; });
         document.addEventListener('mousemove', function(e){
-          if (!plActive || mode !== 'play' || !(mouseState.rmb || mouseState.lmb)) return;   // BOTH buttons drive look from this one raw movementX path — that is what makes their speeds identical
+          if (!plActive || mode !== 'play') return;   // BOTH buttons drive look from this one locked path — that is what makes their speeds identical
+          if (!(mouseState.rmb || mouseState.lmb || drag || (typeof dlgDrag !== 'undefined' && dlgDrag))) return;   // a live drag record also proves a button is down: the button FLAGS alone no longer gate this driver, because on Windows a flag can be cleared mid-lock by the very bitmask machinery that was supposed to protect it (see reconcileMouse) — a locked drag must keep turning the camera for as long as the lock and the drag live, whatever the flags say
           var mdx = e.movementX || 0, mdy = e.movementY || 0;
+          var fb = false;
+          if (!mdx && !mdy){
+            /* CLIENTX FALLBACK (Windows fix — the dead-camera cause):
+               some Windows Chrome setups deliver a live pointer lock
+               whose mousemove events carry movementX/Y of 0 while
+               clientX/clientY keep tracking the mouse (the mirror
+               image of the Mac, where clientX freezes and movementX
+               is real). The old driver returned on the 0s and the
+               pointermove paths were gated off under lock, so NO
+               path applied the movement: lock engaged, Esc hint up,
+               camera stone dead. Now an event with no movement of
+               its own falls back to its clientX delta since the
+               previous locked event. The two sources are never both
+               applied for one event, so the double-drive the single-
+               driver rule exists to prevent cannot come back: on
+               Mac clientX is frozen under lock (delta 0, nothing
+               changes), and where movementX is real it always wins. */
+            if (plFbX !== null){
+              mdx = e.clientX - plFbX; mdy = e.clientY - plFbY;
+              fb = (mdx !== 0 || mdy !== 0);
+            }
+          }
+          plFbX = e.clientX; plFbY = e.clientY;
           if (!mdx && !mdy) return;
-          applyLook(mdx * lookScale(true), mdy * lookScale(true));   // lookScale is 1 on non-Windows; on Windows it now corrects the raw path too (WIN_RAW), not just adjusted input — see the v2 note at lookScale. drag.moved below keeps the RAW pixels, so the click-vs-drag threshold means the same thing on every platform
+          applyLook(mdx * (fb ? lookScale(false) : lookScale(true)), mdy * (fb ? lookScale(false) : lookScale(true)));   // lookScale is 1 on non-Windows; on Windows it now corrects the raw path too (WIN_RAW), not just adjusted input — see the v2 note at lookScale. drag.moved below keeps the RAW pixels, so the click-vs-drag threshold means the same thing on every platform
           if (drag){ drag.moved += Math.abs(mdx) + Math.abs(mdy); drag.sawLock = true; }   // sawLock: this drag genuinely drove under the lock — if the lock is now lost mid-drag, the pointerlockchange handler ends the drag cleanly instead of leaving it half-latched (see there)
           if (typeof dlgDrag !== 'undefined' && dlgDrag) dlgDrag.sawLock = true;
           if (typeof dlgDrag !== 'undefined' && dlgDrag) dlgDrag.moved = (dlgDrag.moved || 0) + Math.abs(mdx) + Math.abs(mdy);
@@ -19910,7 +19936,7 @@ three/build/three.module.js:
         window.addEventListener('contextmenu', function(e){
           if (mode !== 'play') return;
           e.preventDefault();
-          /* WINDOWS-ONLY: on Windows the context menu fires on
+          /* WINDOWS-ONLY: on Windows the context menu can fire on
              right-button RELEASE — if this event got through at all,
              the matching pointerup was very likely swallowed by the
              menu machinery, which is exactly how a right-drag latches
@@ -19918,8 +19944,26 @@ three/build/three.module.js:
              here. macOS fires this event on the PRESS itself, so on
              Mac (and everywhere non-Windows) it stays a pure swallow,
              precisely as before — ending a drag there would kill
-             every right-drag the instant it started. */
-          if (isWin) releaseMouseLook();
+             every right-drag the instant it started.
+             ENGAGE-WINDOW GUARD (the dead-camera root cause,
+             reproduced live): on Jonathan's Windows Chrome the
+             contextmenu ALSO fires on the PRESS — 13ms after
+             pointerdown, BEFORE the pointer lock lands — so this
+             release executed on every single right-press, killing
+             the newborn drag's flags and record while the in-flight
+             lock engaged a moment later: lock on, Esc hint showing,
+             camera stone dead, exactly his report. The release now
+             stands down whenever a lock is active or a lock request
+             is still inside its engage window (plReqAt): a
+             contextmenu in that window belongs to the press or to
+             the lock, never to a swallowed release. The case this
+             release exists for is untouched: no lock active and no
+             request in flight (the lock was refused, the drag runs
+             on the fallback path, and the menu machinery ate the
+             real release) — there it still ends the drag. A release
+             under an ACTIVE lock is ended by pointerup / the
+             mouseup net / Esc, as everywhere else. */
+          if (isWin && !plActive && performance.now() - plReqAt > 1000) releaseMouseLook();
         }, true);
         el.addEventListener('wheel', function(e){
           if (mode !== 'play') return;
@@ -20013,8 +20057,28 @@ three/build/three.module.js:
         var lmbStrikes = 0, rmbStrikes = 0;
         function reconcileMouse(e){
           if (!e || (e.pointerType && e.pointerType !== 'mouse')) return;   // pointer events must be the mouse's; plain mousemove carries no pointerType and is welcome
-          if (plActive && e.type === 'pointermove') return;   // the one untrusted stream: a locked pointermove's bitmask can read 0 mid-drag (see the repair note above) — locked drags reconcile from mousemove instead, whose bitmask is truthful under lock
-          var need = plActive ? 2 : 1;   // consecutive "button is up" readings required before the state drops
+          /* WHILE THE LOCK IS HELD, THE RECONCILE STANDS DOWN
+             (Windows fix — the second dead-camera cause): v2 let this
+             run under lock from mousemove on the theory that a
+             MouseEvent's buttons bitmask "stays truthful under lock".
+             On Windows with raw (unadjusted) lock input it does NOT
+             — the bitmask can read 0 while the button is physically
+             down — so two ordinary moves struck the held button
+             "up", cleared mouseState and dropped the drag record,
+             and the locked driver (which gated on those flags) went
+             silent while the lock itself stayed engaged: Esc hint
+             showing, camera dead, exactly Jonathan's report. Under
+             lock the button lifecycle is already owned by signals
+             that cannot lie about it — pointerup and the mouseup
+             safety net end the drag and exit the lock, and losing
+             the lock itself ends a lock-driven drag in the
+             pointerlockchange handler. So under lock this function
+             does nothing at all; UNLOCKED it runs exactly as v2
+             always did. Mac is untouched: there the locked bitmask
+             read truthful, the strikes never accumulated, and this
+             function was already a no-op mid-lock. */
+          if (plActive) return;
+          var need = 1;   // unlocked only now (the lock case stands down above): one "button is up" reading drops the state, exactly as v1/v2 did unlocked
           if (e.buttons & 1) lmbStrikes = 0;
           else if (mouseState.lmb && ++lmbStrikes >= need){
             mouseState.lmb = false; lmbStrikes = 0;
@@ -20058,17 +20122,18 @@ three/build/three.module.js:
           if (!mouseState.lmb && !mouseState.rmb && plActive) exitPointerLock();
         }, true);
         window.addEventListener('pointercancel', function(e){
-          if (!plActive) releaseMouseLook();   // a cancel with the lock held is the lock's own bookkeeping, not a release — hands off live drags (see the repair note above)
+          if (!plActive && performance.now() - plReqAt > 1000) releaseMouseLook();   // a cancel with the lock held — or still inside the lock's engage window (plReqAt), where the cancel is the capture handover to the incoming lock — is the lock's own bookkeeping, not a release: hands off live drags (see the repair note above, and the engage-window guard at the contextmenu handler). A cancel long after any lock activity still ends a stuck drag exactly as before
         }, true);
         /* NO release on lostpointercapture, on any platform (see
            the repair note above): capture loss is part of pointer
            lock engaging and was killing live right-drags. NO release
-           on contextmenu either — EXCEPT on Windows, where the menu
-           fires on RELEASE, not on the press: there it can only
-           mean the drag it interrupted is already physically over
-           (see the contextmenu handler above). On macOS the event
-           fires on the press itself, so it stays a pure swallow and
-           Mac right-drags are untouched. */
+           on contextmenu either — EXCEPT on Windows when no lock is
+           active or engaging, where a contextmenu can only mean the
+           menu machinery ate a real release (see the contextmenu
+           handler above for the full rule, including the press-time
+           contextmenu that was killing Windows drags at birth). On
+           macOS the event fires on the press itself, so it stays a
+           pure swallow and Mac right-drags are untouched. */
         document.addEventListener('visibilitychange', function(){
           if (document.hidden) releaseMouseLook();
         });
@@ -20639,7 +20704,7 @@ three/build/three.module.js:
           farScenery.visible = true;
           menuSkyWanted = true; syncMenuSky();   // MENU SKY: back on the character-select screen, the flat menu backdrop returns
           for (var siMenu = 0; siMenu < skyIsles.length; siMenu++) skyIsles[siMenu].g.visible = false;   // floating platforms removed from the menu / log-in screen (Jonathan's order)
-          scene.fog.density = 0.028;
+          scene.fog.density = 0.007;   // SHOWCASE FOG (veil fix): back on character select the fog returns to the menu's own thin 0.007 (see the scene setup) — the old 0.028 hazed the hero and platform toward dark blue, the "soft screen" over the character
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityLight() ? 0.85 : 1.5));   // LOAD PASS: the phone 0.85× internal render scale (see the renderer setup) restored with the showcase. PC LOW keeps the phone scale on character select too now (see qualityLight); PC Medium / High go back to 1.5 as before
           var showShadowSize = qualityLight() ? 512 : 1024;   // PHONE PERF — SHADOW TRIM (Jonathan's approved lever): the showcase restore no longer undoes the phone trim — a phone keeps its 512 shadow map on character select too; only desktop goes back to 1024. PC LOW keeps the 512 trim on the showcase too now (see qualityLight)
           if (key.shadow.mapSize.x !== showShadowSize){ key.shadow.mapSize.set(showShadowSize, showShadowSize); if (key.shadow.map){ key.shadow.map.dispose(); key.shadow.map = null; } }
@@ -20652,7 +20717,7 @@ three/build/three.module.js:
           playerDead = false;
           document.getElementById('deathOverlay').classList.remove('show');
           setTarget(null); closeQuestDialog();
-          scene.fog.color.set(0x070a1a); scene.background.set(0x05070f);   // PRE-VOID LOGIN STATE restored exactly (see the scene setup): near-black backdrop behind QI on character select, the menu gradient living in the #charSelect CSS layers so the avatar stays in front of it
+          scene.fog.color.set(0x070a1a); scene.background.set(0x05070f);   // showcase backdrop colours restored: near-black backdrop behind QI on character select, the nebula carried by the in-scene backdrop plane (the old #charSelect CSS gradient layers that used to sit over the canvas are removed — see the veil fix at the scene setup)
           key.color.set(0xfff1d6);
           controls.enabled = true;
           controls.autoRotate = document.getElementById('togSpin').getAttribute('aria-pressed') === 'true' && !reduced;
@@ -30118,7 +30183,34 @@ three/build/three.module.js:
         fbLoading=new Promise(function(res,rej){
           var base='https://www.gstatic.com/firebasejs/10.12.2/';
           var files=['firebase-app-compat.js','firebase-database-compat.js','firebase-auth-compat.js']; var i=0;
-          function next(){ if(i>=files.length){ res(); return; } var sc=document.createElement('script'); sc.src=base+files[i++]; sc.onload=next; sc.onerror=function(){ rej(new Error('sdk load failed')); }; document.head.appendChild(sc); }
+          function next(){
+            if(i>=files.length){ res(); return; }
+            var src=base+files[i++], tries=0;
+            (function loadOne(){
+              var sc=document.createElement('script'); sc.src=src; sc.onload=next;
+              sc.onerror=function(){
+                /* ONE DROPPED SCRIPT MUST NOT WEDGE ONLINE PLAY FOR
+                   THE WHOLE SESSION (root-cause fix): the old loader
+                   rejected once and the rejected promise was cached
+                   in fbLoading forever — every later sign-in, guest
+                   join and realm watch in that page session hit the
+                   same dead promise, so a single network blip while
+                   the SDK loaded left the player offline, invisible
+                   and alone in the world until a full reload, with
+                   only a status line to say why. Now a failed file
+                   retries once after a breath, and if it still fails
+                   the cached promise is CLEARED, so the next attempt
+                   (the next sign-in / guest click / boot retry)
+                   loads the SDK fresh instead of re-hitting the
+                   corpse of the first try. */
+                if (sc.parentNode) sc.parentNode.removeChild(sc);
+                if (++tries < 2){ setTimeout(loadOne, 600); return; }
+                fbLoading=null;
+                rej(new Error('sdk load failed'));
+              };
+              document.head.appendChild(sc);
+            })();
+          }
           next();
         });
         return fbLoading;
@@ -30447,6 +30539,23 @@ three/build/three.module.js:
       (function bootRealmAndAuth(){
         ensureDatabase().then(function(){ listenPresence(); }).catch(function(){});
         try { ensureFirebase().catch(function(){}); } catch(e){}
+        /* BOOT RETRY (root-cause fix, same family as the loadFirebase
+           retry): the boot calls above fire exactly once, at page
+           load — if the SDK load or the first database attach lost a
+           race with a network blip, the realm watch and the auth
+           listener simply never existed for the whole session, and
+           signing in / joining as guest later inherited the dead
+           state. This slow retry keeps re-trying the boot attach
+           every 5s until the database is live (it stops the moment
+           hubDb exists, and gives up after ~2 minutes so a genuinely
+           offline visit is not hammered forever). */
+        var bootTries = 0;
+        var bootRetry = setInterval(function(){
+          if (hubDb){ clearInterval(bootRetry); return; }
+          if (++bootTries > 24){ clearInterval(bootRetry); return; }
+          ensureDatabase().then(function(){ listenPresence(); }).catch(function(){});
+          try { ensureFirebase().catch(function(){}); } catch(e){}
+        }, 5000);
       })();
       /* ---- GUEST SESSION (no auth uid) ----
          Anonymous sign-in is DISABLED on the Inuverse Firebase project
@@ -30523,16 +30632,25 @@ three/build/three.module.js:
           hubRef.set({name:myDisplayName(),hero:1,scene:'plaza',x:wx,y:wy,flip:player.rotation.y<0,run:moveSpeedNow>4.3,mic:!!(typeof voiceMicOn!=='undefined'&&voiceMicOn),chat:hubChatText||'',chatId:hubChatId||0,ts:firebase.database.ServerValue.TIMESTAMP}).catch(function(){});
         };
         write(); if(hubTimer) clearInterval(hubTimer); hubTimer=setInterval(write,3000);
-        startValeSync();
-        startEnemySync();   // SHARED ENEMIES: the enemy channel rides the same session (idempotent)
-        startPartySync();   // PARTY: the party / invite channels ride the same session too (idempotent)
+        /* SUBSYSTEM ISOLATION (root-cause fix): these starters used
+           to run bare, one after another — a single synchronous
+           throw in any of them aborted the whole function, and every
+           starter BELOW the throw (the peer listener, the REST poll,
+           the quest watch) silently never ran for the session: the
+           player wrote their record but could not SEE anyone, or
+           vice versa, with no error anywhere. Each subsystem now
+           starts inside its own armour; a failure in one can never
+           take the others down with it. */
+        try { startValeSync(); } catch(e){}
+        try { startEnemySync(); } catch(e){}   // SHARED ENEMIES: the enemy channel rides the same session (idempotent)
+        try { startPartySync(); } catch(e){}   // PARTY: the party / invite channels ride the same session too (idempotent)
         window.__hubDisconnect=function(){ stopSync(); };
         setConn('● Online as '+myDisplayName()+' — live in Quantum Vale. Other players appear here in 3D — accounts and guests alike.');
-        listenPresence();
-        listenVale();
-        startValePolling();
-        watchProfileQuests();   // QUEST SYNC: adopt quest progress another device saves to this account, live (see watchProfileQuests)
-        refreshHubToken();   // cache the ID token the pagehide REST flush merges the profile with
+        try { listenPresence(); } catch(e){}
+        try { listenVale(); } catch(e){}
+        try { startValePolling(); } catch(e){}
+        try { watchProfileQuests(); } catch(e){}   // QUEST SYNC: adopt quest progress another device saves to this account, live (see watchProfileQuests)
+        try { refreshHubToken(); } catch(e){}   // cache the ID token the pagehide REST flush merges the profile with
         /* stale-record sweeper: re-run the reconcile against the
            last snapshot every 5s, so a record whose heartbeat has
            stopped expires from view (PEER_EXPIRY_MS) even when no
@@ -30630,6 +30748,7 @@ three/build/three.module.js:
          channel), and the next scheduled write retries the SDK — a
          live player always comes back into everyone else's world. */
       var valeDeniedAt = 0;
+      var valeSdkOkAt = 0, valeRestAt = 0;   // REST INSURANCE bookkeeping: when the SDK writer last landed a write, and when the REST path last carried the record
       function publishValeViaRest(){
         if (!hubUid || typeof fetch !== 'function') return;
         try {
@@ -30638,7 +30757,43 @@ three/build/three.module.js:
           fetch(FB_CFG.databaseURL + '/hub/tables/vale3d/' + hubUid + '.json', { method:'PUT', body:JSON.stringify(p) }).catch(function(){});
         } catch(e){}
       }
+      /* REST INSURANCE (root-cause fix): the SDK writer can be
+         silently dark while the session looks alive — its socket
+         half-dead, its set() queued behind a connection that never
+         finishes coming back — and a set() whose promise never
+         settles never reaches the .catch that used to be the only
+         trigger for the REST fallback, so the record simply never
+         landed and the player was invisible to the whole world
+         while their own screen played on as normal. This watchdog
+         runs on the writer's own tick: whenever no SDK write has
+         been ACKED for 12 seconds while a session is live, the
+         record goes out over plain REST (an independent path onto
+         the same channel, proven to accept the full payload) and
+         keeps going out every 5 seconds until the SDK path proves
+         itself again. A live player now stays in everyone's world
+         even with a wedged SDK socket. */
+      function valeRestInsurance(){
+        if (!hubUid || !valeRef) return;
+        var now = Date.now();
+        if (now - valeSdkOkAt < 12000) return;   // the SDK writer is landing writes — REST stays out of its way
+        if (now - valeRestAt < 5000) return;   // REST heartbeat cadence while the SDK path is dark
+        valeRestAt = now;
+        publishValeViaRest();
+      }
       function writeVale(force){
+        /* the writer runs inside its own armour: a throw anywhere in
+           the gate / payload path (a field that reads wrong on one
+           player's saved state, a helper having a bad day) must
+           never escape into startValeSync or the 100ms tick — the
+           old unarmoured call meant one throw could stop the tick
+           being installed at all, and the session played on with no
+           record ever written. On any throw the same record goes
+           out over REST instead, and the next tick tries the SDK
+           again. */
+        try { writeValeInner(force); }
+        catch(e){ publishValeViaRest(); }
+      }
+      function writeValeInner(force){
         if(!valeRef) return;
         if (!force && valeDeniedAt && Date.now() - valeDeniedAt < 3000) return;   // brief backoff after a refusal — then the writer retries on its own
         var p = player.position;
@@ -30649,6 +30804,7 @@ three/build/three.module.js:
         lastValeWrite = { x:p.x, z:p.z, y:p.y, yaw:player.rotation.y, t:now, bow:bowKey };
         valeRef.set(valePayload()).then(function(){
           valeDeniedAt = 0;   // the channel accepted a write again — fully healed
+          valeSdkOkAt = Date.now();   // REST INSURANCE: an ACKed SDK write stands the watchdog down (see valeRestInsurance)
         }).catch(function(err){
           valeDeniedAt = Date.now();
           publishValeViaRest();   // stay visible over REST while the SDK path recovers
@@ -30664,8 +30820,9 @@ three/build/three.module.js:
           if (odp2 && odp2.catch) odp2.catch(function(){});   // same guard as presence — never an unhandled rejection
         }
         writeVale(true);
+        publishValeViaRest();   // REST INSURANCE: the record ALSO lands over plain HTTPS the moment sync starts, so the player is in everyone's world even before the SDK socket proves itself — if the socket is wedged from the first write, the record is already there and the watchdog below keeps it fresh
         if (valeTimer) clearInterval(valeTimer);
-        valeTimer=setInterval(function(){ writeVale(false); }, 100);   // 100ms ticks (was 250ms): the moved-gate still decides what actually goes out, but a fast flyer or a hard camera turn now publishes up to 10x/sec, so peer snapshot interpolation (see updatePeers) always has fresh brackets to blend between — at 250ms a flying dragon crossed ~9 units between records and the peer view jumped the gap
+        valeTimer=setInterval(function(){ writeVale(false); valeRestInsurance(); }, 100);   // 100ms ticks (was 250ms): the moved-gate still decides what actually goes out, but a fast flyer or a hard camera turn now publishes up to 10x/sec, so peer snapshot interpolation (see updatePeers) always has fresh brackets to blend between — at 250ms a flying dragon crossed ~9 units between records and the peer view jumped the gap
         window.__syncValeNow=function(){ writeVale(true); };
       }
       function stopSync(){
