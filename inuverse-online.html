@@ -978,6 +978,18 @@ body.inworld #chatDock{display:flex}
   #lootFeed{left:8px;top:calc(max(8px, env(safe-area-inset-top)) + 107px);bottom:auto;width:193px;max-width:calc(100vw - 16px)}
   #cabPrompt,#npcPrompt,#shopPrompt,#plaguePrompt,#dropPrompt,#pizzaPrompt,#zyPrompt{bottom:calc(212px + max(env(safe-area-inset-bottom, 0px), 0px));padding-left:14px}
   #cabPromptText,#npcPromptText,#shopPromptText,#plaguePromptText,#dropPromptText,#pizzaPromptText,#zyPromptText{font-size:12.5px}
+  /* INTERACTION PROMPTS, SMALLER ON PHONES (Jonathan's order): the
+     Talk / Shop / Pick Up bars used to stretch nearly the full width
+     of the screen, centred — their right end ran UNDER the right-side
+     dock column (the ⚔ swap button sat behind the bar's Talk button).
+     On phones the bar stays CENTRED in the middle of the screen,
+     exactly as before — it is only SMALLER: a narrower max-width,
+     tighter padding and gap, a smaller action button, and the label
+     ellipsises inside the freed space (min-width:0 lets the flex row
+     actually shrink it). Desktop keeps the centred full bar, untouched. */
+  #cabPrompt,#npcPrompt,#shopPrompt,#plaguePrompt,#dropPrompt,#pizzaPrompt,#zyPrompt{left:50%;transform:translateX(-50%);max-width:calc(100vw - 118px);padding:5px 6px 5px 12px;gap:8px}
+  #cabPromptText,#npcPromptText,#shopPromptText,#plaguePromptText,#dropPromptText,#pizzaPromptText,#zyPromptText{min-width:0;font-size:12px}
+  #npcTalkBtn,#shopBtn,#plagueTalkBtn,#dropBtn,#pizzaTalkBtn,#zyTalkBtn{min-height:34px;padding:0 14px;font-size:12.5px;touch-action:none}
   #errFrame{top:17%;font-size:15px;white-space:normal;text-align:center;width:calc(100vw - 32px)}
 }
 @media (max-width:700px) and (orientation:landscape){
@@ -1275,6 +1287,12 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
 
 <div class="panel-modal" id="exitConfirmModal"><div class="sheet" style="width:min(420px,94vw)"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>Exit Game</h2><p style="color:#aebadd;margin:4px 0 0;font-size:13px">Are you sure you want to exit the game?</p></div><button class="gold-btn" data-close>✕ Close</button></div>
 <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><button class="gold-btn" id="exitConfirmBtn" type="button" style="flex:1;background:linear-gradient(180deg,#7a1f1f,#4a0f0f)">Exit Game</button><button class="gold-btn" data-close type="button" style="flex:1">Cancel</button></div>
+</div></div>
+
+<div class="panel-modal" id="deleteCharModal"><div class="sheet" style="width:min(420px,94vw)"><div style="display:flex;justify-content:space-between;align-items:start"><div><h2>Delete Character</h2><p style="color:#aebadd;margin:4px 0 0;font-size:13px">This permanently deletes <b id="deleteCharName" style="color:#eef2ff"></b> — it cannot be undone.</p></div><button class="gold-btn" data-close>✕ Close</button></div>
+<p style="color:#aebadd;font-size:13px;margin:14px 0 6px">Type <b style="color:#f5d78a">DELETE</b> to confirm:</p>
+<input id="deleteConfirmInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" style="width:100%">
+<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="gold-btn" id="deleteConfirmBtn" type="button" disabled style="flex:1;background:linear-gradient(180deg,#7a1f1f,#4a0f0f);opacity:.45">Delete Character</button><button class="gold-btn" data-close type="button" style="flex:1">Cancel</button></div>
 </div></div>
 
 <div class="panel-modal" id="socialModal"><div class="sheet"><div style="display:flex;justify-content:space-between"><h2>Online — Inuverse Hub</h2><button class="gold-btn" data-close>✕ Close</button></div><p style="color:#aebadd;font-size:13px" id="socialStatus">Connecting…</p><div id="onlineList"></div><h3>Hub Chat — Plaza</h3><div id="chatLog"></div><div id="chatRow"><input id="chatInput" maxlength="120" placeholder="Say something to the plaza…"><button class="gold-btn" id="chatSend">Send</button></div></div></div>
@@ -14889,6 +14907,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           el.addEventListener('click', function(){
             press();
           });
+          el.__qiPress = press;   // SIMULTANEOUS TOUCH: the document-level dispatcher below can fire this press for a second finger whose touch was mis-targeted while the joystick thumb is down — press()'s own guard keeps it to one fire per tap
         }
         var sprintBtn = document.getElementById('btnSprint');
         thumbTap(sprintBtn, function(){
@@ -14953,7 +14972,79 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           window.addEventListener('pointerup', end);
           window.addEventListener('pointercancel', end);
           window.addEventListener('blur', end);
+          el.__qiHoldStart = start; el.__qiHoldEnd = end;   // SIMULTANEOUS TOUCH: the dispatcher below can start / end this hold for a finger whose touch events were mis-targeted — the held flag keeps the pair of paths from ever double-firing
         }
+        /* SIMULTANEOUS TOUCH (Jonathan's order): while one thumb
+           HOLDS the joystick, a press from the other thumb on a side
+           button must still land — real multi-touch, the held stick
+           never swallowing the other finger. The buttons already
+           listen on their own touchstart, but on some phones a
+           second finger's touch is mis-targeted while another touch
+           is active (delivered to the first finger's element, or to
+           the canvas), so the button never sees its own event. This
+           dispatcher is the safety net: every raw touchstart /
+           touchend is ALSO hit-tested geometrically —
+           elementFromPoint cannot be mis-targeted — and a touch
+           landing on a registered button fires that button's press
+           (or starts / ends its hold) directly. Every press path is
+           time-boxed or flag-guarded (thumbTap / dockTap / thumbHold
+           and __qiPressAt below), so a healthy delivery and this net
+           can never double-fire: whichever arrives first wins.
+           The interaction prompt buttons (Talk / Shop / Pick Up)
+           were plain click buttons until now — a second finger's
+           tap often never synthesizes a click at all while the
+           stick is held — so they are registered here too: they fire
+           through .click() on touchstart, and the capture-phase
+           click suppressor eats the browser's own later click for
+           the same tap (a synthetic .click() reports isTrusted=false;
+           the browser's own tap click is isTrusted=true and lands
+           inside the guard window). */
+        ['npcTalkBtn','shopBtn','plagueTalkBtn','dropBtn','pizzaTalkBtn','zyTalkBtn'].forEach(function(id){
+          var pb2 = document.getElementById(id);
+          if (!pb2) return;
+          pb2.__qiPress = function(){
+            var n = Date.now();
+            if (pb2.__qiPressAt && n - pb2.__qiPressAt < 700) return;
+            pb2.__qiPressAt = n;
+            pb2.click();
+          };
+        });
+        document.addEventListener('click', function(e){
+          if (!e.isTrusted) return;   // our own synthetic .click() is the fire — never suppress it
+          var b = e.target && e.target.closest ? e.target.closest('button') : null;
+          if (b && b.__qiPressAt && Date.now() - b.__qiPressAt < 700){ e.stopPropagation(); e.preventDefault(); }   // this tap already fired through the touchstart dispatcher — the browser's synthesized click for it must not fire the action a second time
+        }, true);
+        function qiTouchButton(tc){
+          var tgt = tc.target;
+          var b = (tgt && tgt.closest) ? tgt.closest('button') : null;
+          if (b && (b.__qiPress || b.__qiHoldStart)) return b;
+          var px = document.elementFromPoint ? document.elementFromPoint(tc.clientX, tc.clientY) : null;
+          var pb = (px && px.closest) ? px.closest('button') : null;
+          return (pb && (pb.__qiPress || pb.__qiHoldStart)) ? pb : null;
+        }
+        document.addEventListener('touchstart', function(e){
+          if (!e.changedTouches) return;
+          for (var ti = 0; ti < e.changedTouches.length; ti++){
+            var b = qiTouchButton(e.changedTouches[ti]);
+            if (!b || !b.getClientRects || !b.getClientRects().length) continue;   // hidden buttons (another mode, a closed state) never fire
+            if (b.__qiPress) b.__qiPress();
+            if (b.__qiHoldStart) b.__qiHoldStart(e.changedTouches[ti]);
+          }
+        }, { passive:true });
+        document.addEventListener('touchend', function(e){
+          if (!e.changedTouches) return;
+          for (var ti = 0; ti < e.changedTouches.length; ti++){
+            var b = qiTouchButton(e.changedTouches[ti]);
+            if (b && b.__qiHoldEnd) b.__qiHoldEnd();
+          }
+        }, { passive:true });
+        document.addEventListener('touchcancel', function(e){
+          if (!e.changedTouches) return;
+          for (var ti = 0; ti < e.changedTouches.length; ti++){
+            var b = qiTouchButton(e.changedTouches[ti]);
+            if (b && b.__qiHoldEnd) b.__qiHoldEnd();
+          }
+        }, { passive:true });
         /* ============ MOBILE DRAGON CONTROLS (Jonathan's order) ============
            MOUNT: a button above the joystick whenever a MOUNTABLE
            dragon (Medium or Large) is out — Mount / Dismount by
@@ -15998,11 +16089,112 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
       function xpNeedFor(level){ var k = Math.max(0, level - 1); return 300 + k * 300 + k * k * 40; }   // SLOWER LEVELLING (Jonathan's order — closer to classic WoW pacing): the old curve (100 + 75/level, ~134k total to 60) is replaced by a quadratic in the classic shape — 300 XP for level 2, ~3,200 by the teens, ~172k for the final level, ≈3.2M lifetime XP to 60. Kills and quests pay what they always paid; the road is simply much longer now
       function xpAtLevelStart(level){ var s = 0; for (var l = 1; l < level; l++) s += xpNeedFor(l); return s; }
       function maxHpForLevel(level){ return 100 + (Math.min(MAX_LEVEL, level) - 1) * 14; }
-      function saveProgress(){
-        if (typeof isAccountUser !== 'function' || !isAccountUser() || !hubDb || !progressLoaded) return;
-        var upd = { valeXP: playerXP, valeLevel: playerLevel, valeCrystals: qcBalance, valeInventory: invSaveData(), valeQuest: questState, valeQuestKills: questKills, valeQuestTracked: questTracked ? 1 : 0, valeSacSeen: sacQuestSeen ? 1 : 0, valeSacTracked: sacTracked ? 1 : 0, valeSacHanded: sacHandedIn, valeGutsSeen: gutsQuestSeen ? 1 : 0, valeGutsTracked: gutsTracked ? 1 : 0, valePizzaSeen: pizzaQuestSeen ? 1 : 0, valePizzaTracked: pizzaTracked ? 1 : 0, valeSnowQuest: snowQuestState, valeSnowKills: snowKills, valeSnowTracked: snowTracked ? 1 : 0, quality: qualityIdx };   // SILK FOR THE DOCTOR: whether Corvane's quest has been picked up (talked to once) and whether it is tracked ride the same save — the sac count itself rides valeInventory (invSaveData's eg)   // INVENTORY rides the same profile save — shadow counts, shadow equips and owned ladder tiers persist with the rest of the account's progression. THE QUEST STATE rides it too (valeQuest / valeQuestKills): questState and questKills were memory-only before, so every reload reset them to 'none' / 0 and Elder Nucleus offered the quest again as if it had never been accepted — the quest-wipe bug. Now an accepted quest and its kill count persist on the account exactly like XP does
+      /* QUEST SAVE FIELDS: every quest flag / counter that rides
+         the account profile, gathered in one place so the save, the
+         cross-device watcher and the merge all read the same set. */
+      function questSaveFields(){
+        return { valeQuest: questState, valeQuestKills: questKills, valeQuestTracked: questTracked ? 1 : 0, valeSacSeen: sacQuestSeen ? 1 : 0, valeSacTracked: sacTracked ? 1 : 0, valeSacHanded: sacHandedIn, valeGutsSeen: gutsQuestSeen ? 1 : 0, valeGutsTracked: gutsTracked ? 1 : 0, valePizzaSeen: pizzaQuestSeen ? 1 : 0, valePizzaTracked: pizzaTracked ? 1 : 0, valeSnowQuest: snowQuestState, valeSnowKills: snowKills, valeSnowTracked: snowTracked ? 1 : 0 };
+      }
+      var questRev = 0;            // the server timestamp of the quest state this session holds (loaded, saved or adopted from another device)
+      var questLastSentSer = null; // JSON of the quest fields exactly as the account last held them — a save writes quest fields ONLY when the live set differs from this (see buildProgressUpdate)
+      var questWatchOn = false;
+      function buildProgressUpdate(){
+        if (typeof isAccountUser !== 'function' || !isAccountUser() || !hubDb || !progressLoaded) return null;
+        var upd = { valeXP: playerXP, valeLevel: playerLevel, valeCrystals: qcBalance, valeInventory: invSaveData(), quality: qualityIdx };   // INVENTORY rides the same profile save — shadow counts, shadow equips and owned ladder tiers persist with the rest of the account's progression
+        /* CROSS-DEVICE QUEST RULE (Jonathan's report: a quest picked
+           up on his phone was missing on his desktop): the quest
+           fields are written ONLY when they have actually CHANGED
+           since this session loaded / last saved them, and then they
+           carry a fresh valeQuestTs stamp. The old save wrote the
+           whole quest block from local memory on EVERY save — so any
+           second session holding a stale quest state (a desktop tab
+           opened before the phone accept, or its page-close flush)
+           silently reverted the account's quest to 'none' the next
+           time it saved anything at all, XP included. A session
+           whose quests haven't changed now never touches the quest
+           fields, so it can never clobber another device's progress —
+           and the stamp lets an open session adopt the other
+           device's newer quest state live (see watchProfileQuests). */
+        var qf = questSaveFields();
+        if (JSON.stringify(qf) !== questLastSentSer){
+          for (var qk in qf) upd[qk] = qf[qk];
+          upd.valeQuestTs = firebase.database.ServerValue.TIMESTAMP;
+        }
         if (typeof isOwnerUser === 'function' && isOwnerUser()) upd.ownerLvlReset1 = 1;   // OWNER LEVEL RESET marker: once his account has been set back to Level 1 (see applySavedProgress), the marker saves with his progress so the reset never re-fires and wipes XP he earns afterwards
-        try { hubDb.ref('hub/users/' + hubUid).update(upd).catch(function(){}); } catch(e){}
+        return upd;
+      }
+      function saveProgress(){
+        var upd = buildProgressUpdate();
+        if (!upd) return;
+        var sentQuest = (typeof upd.valeQuestTs !== 'undefined');
+        try {
+          hubDb.ref('hub/users/' + hubUid).update(upd).then(function(){
+            if (sentQuest){ questLastSentSer = JSON.stringify(questSaveFields()); questRev = Math.max(questRev, Date.now()); }
+            refreshHubToken();
+          }).catch(function(){ flushProgressViaRest(); });   // a refused SDK write falls back to the REST merge below — the same belt-and-braces as the vale3d writer; a quest accept must never die with a dropped socket
+        } catch(e){ flushProgressViaRest(); }
+      }
+      /* ---- CROSS-DEVICE QUEST SYNC (Jonathan's order: quest
+         progress saves to the ACCOUNT and follows it — picked up on
+         mobile, there on desktop, and back) ----
+         A light watcher on the profile's valeQuestTs stamp: when
+         another device saves quest progress the stamp advances, and
+         this session pulls the quest fields in live — no reload
+         needed on either side. Adoption happens only while this
+         session has no unsaved quest changes of its own; a session
+         with changes pending keeps them, and its next save stamps
+         newer and wins, so two devices can never fight. */
+      function adoptRemoteQuestState(d, ts){
+        if (questLastSentSer !== null && JSON.stringify(questSaveFields()) !== questLastSentSer) return;   // unsaved local quest changes — never yank the log out from under the player mid-quest; our pending save stamps newer and wins
+        if (d.valeQuest === 'active' || d.valeQuest === 'ready' || d.valeQuest === 'done') questState = d.valeQuest; else questState = 'none';
+        questKills = (typeof d.valeQuestKills === 'number' && isFinite(d.valeQuestKills)) ? Math.max(0, Math.min(QUEST_NEED, Math.floor(d.valeQuestKills))) : 0;
+        questTracked = (typeof d.valeQuestTracked !== 'undefined') ? !!d.valeQuestTracked : true;
+        if (d.valeSacSeen) sacQuestSeen = true;   // the talk-to-once quests only ever SET their seen flags, exactly like the profile load
+        if (typeof d.valeSacTracked !== 'undefined') sacTracked = !!d.valeSacTracked;
+        if (typeof d.valeSacHanded === 'number' && isFinite(d.valeSacHanded)) sacHandedIn = Math.max(sacHandedIn, Math.floor(d.valeSacHanded));
+        if (d.valeGutsSeen) gutsQuestSeen = true;
+        if (typeof d.valeGutsTracked !== 'undefined') gutsTracked = !!d.valeGutsTracked;
+        if (d.valePizzaSeen) pizzaQuestSeen = true;
+        if (typeof d.valePizzaTracked !== 'undefined') pizzaTracked = !!d.valePizzaTracked;
+        if (d.valeSnowQuest === 'active' || d.valeSnowQuest === 'ready' || d.valeSnowQuest === 'done' || d.valeSnowQuest === 'none'){ snowQuestState = d.valeSnowQuest; snowKills = (typeof d.valeSnowKills === 'number' && isFinite(d.valeSnowKills)) ? Math.max(0, Math.min(SNOW_NEED, Math.floor(d.valeSnowKills))) : 0; snowTracked = (typeof d.valeSnowTracked !== 'undefined') ? !!d.valeSnowTracked : true; }
+        questRev = ts;
+        questLastSentSer = JSON.stringify(questSaveFields());
+        updateQuestUI();   // the adopted quest shows in the tracker, the log and the NPC markers at once
+      }
+      function watchProfileQuests(){
+        if (!hubDb || !hubUid || questWatchOn) return;
+        questWatchOn = true;
+        var myUid = hubUid;
+        hubDb.ref('hub/users/' + myUid + '/valeQuestTs').on('value', function(snap){
+          var ts = snap.val();
+          if (typeof ts !== 'number' || !isFinite(ts) || ts <= questRev || hubUid !== myUid) return;
+          hubDb.ref('hub/users/' + myUid).once('value').then(function(s2){
+            if (hubUid !== myUid) return;
+            var d = s2.val(); if (!d) return;
+            adoptRemoteQuestState(d, ts);
+          }).catch(function(){});
+        }, function(){ questWatchOn = false; });   // a cancelled watcher re-arms on the next startPresenceAndSync, like the vale listeners
+      }
+      /* DURABLE FLUSH: the account's ID token, cached while the
+         session is live, lets the pagehide flush merge the profile
+         over plain REST with keepalive — the write lands even when
+         a phone freezes or kills the tab the moment a quest is
+         accepted, before the SDK socket can flush its update. */
+      var hubIdToken = '';
+      function refreshHubToken(){
+        if (typeof hubUser !== 'undefined' && hubUser && hubUser.getIdToken) hubUser.getIdToken(false).then(function(tok){ hubIdToken = tok || ''; }).catch(function(){});
+      }
+      function flushProgressViaRest(){
+        if (!hubUid || typeof fetch !== 'function') return;
+        var upd = buildProgressUpdate();
+        if (!upd) return;
+        var qSerAtBuild = JSON.stringify(questSaveFields());
+        if (typeof upd.valeQuestTs !== 'undefined') upd.valeQuestTs = { '.sv':'timestamp' };   // REST form of the server timestamp
+        try {
+          fetch(FB_CFG.databaseURL + '/hub/users/' + hubUid + '.json' + (hubIdToken ? '?auth=' + encodeURIComponent(hubIdToken) : ''), { method:'PATCH', body:JSON.stringify(upd), keepalive:true }).then(function(r){
+            if (r && r.ok) questLastSentSer = qSerAtBuild;   // the merge landed — the account now holds exactly what was sent
+          }).catch(function(){});
+        } catch(e){}
       }
       var saveProgressTimer = null;
       function queueSaveProgress(){
@@ -16056,9 +16248,19 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           if (d.valePizzaSeen) pizzaQuestSeen = true;   // PIZZA FOR BIG BOY: once Big Boy has been talked to and accepted, his quest is in the log for good, the same rule as the others
           if (typeof d.valePizzaTracked !== 'undefined') pizzaTracked = !!d.valePizzaTracked;
           if ((d.valeSnowQuest === 'active' || d.valeSnowQuest === 'ready' || d.valeSnowQuest === 'done') && snowQuestState === 'none'){ snowQuestState = d.valeSnowQuest; snowKills = Math.max(0, Math.min(SNOW_NEED, Math.floor(Number(d.valeSnowKills) || 0))); snowTracked = (typeof d.valeSnowTracked !== 'undefined') ? !!d.valeSnowTracked : true; }   // THE SOUTHERN SNOWS restores with the other quests
+          /* QUEST SYNC BASELINE: this session now holds the
+             account's quest state as of the record's stamp — the
+             change-gate in buildProgressUpdate starts from exactly
+             this state, and the watcher adopts anything newer. If
+             this session was already AHEAD of the save, the baseline
+             stays null so the merged write-back below still carries
+             the quest fields to the account. */
+          questRev = (typeof d.valeQuestTs === 'number' && isFinite(d.valeQuestTs)) ? d.valeQuestTs : 0;
+          questLastSentSer = questLocalAhead ? null : JSON.stringify(questSaveFields());
           if (typeof d.quality !== 'undefined') setQuality(Math.max(0, Math.min(2, Number(d.quality) || 0)), true);   // GRAPHICS (restored): the account's saved quality restores at sign-in — absent a saved choice the default stands: LOW
           if (typeof d.robotSkin !== 'undefined' && typeof robotGateOk === 'function' && robotGateOk() && typeof characters !== 'undefined' && typeof selChar === 'number' && characters[selChar]){ characters[selChar].robot = !!d.robotSkin; if (typeof applyRobotSkin === 'function') applyRobotSkin(); }   // ROBOT SKIN PERSISTENCE (Jonathan's order): the saved suit state restores at sign-in behind the owner gate — if he left it on, the menu avatar and the in-world avatar are already wearing it
         }
+        if (questLastSentSer === null && !questLocalAhead) questLastSentSer = JSON.stringify(questSaveFields());   // the profile read failed (applySavedProgress(null)): baseline on what this session holds, so its saves withhold the quest fields until the player actually changes a quest — an unread profile is never overwritten blind
         playerXP = Math.min(playerXP, xpAtLevelStart(MAX_LEVEL + 1));
         playerLevel = 1;
         while (playerLevel < MAX_LEVEL && playerXP >= xpAtLevelStart(playerLevel + 1)) playerLevel++;
@@ -16072,6 +16274,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
       }
       function resetProgress(){
         progressLoaded = false; progressLoadedFor = null;
+        questRev = 0; questLastSentSer = null;   // QUEST SYNC: the next account loads its own baseline fresh — one account's quest stamp never leaks into the next session
         playerLevel = 1; playerXP = 0; qcBalance = 0;
         questState = 'none'; questKills = 0; questTracked = true;   // QUEST: one account's quest never leaks into the next session or account either — the next sign-in restores its OWN saved quest in applySavedProgress
         sacQuestSeen = false; sacTracked = true;   // SILK FOR THE DOCTOR: the same no-leak rule for Corvane's quest — invSacs itself resets inside invReset below
@@ -24418,8 +24621,46 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
       document.getElementById('cancelCreate').addEventListener('click',function(){ document.getElementById('createForm').classList.remove('open'); });
       var createCoatWheelEl = document.getElementById('createCoatWheel');
       if (createCoatWheelEl) createCoatWheelEl.addEventListener('input', function(){ selCreateCoat = this.value; });   // the create form picks the new character's coat from the same colour wheel as the Avatar Editor — the picked hex is stored on the character, exactly like an editor pick
-      document.getElementById('createForm').addEventListener('submit',function(e){ e.preventDefault(); if(!accountSignedIn()){ document.getElementById('connStatus').textContent='Only the default hero for now — sign in with your Inuverse account (left panel) and you can create more characters.'; this.classList.remove('open'); return; } var n=document.getElementById('newName').value.trim(); if(!n) return; if(nameReservedForOther(n)){ document.getElementById('connStatus').textContent='That name is reserved in the Hub. Pick another.'; return; } characters.push({name:n,level:1,loc:'Quantum Vale',coat:selCreateCoat}); selChar=characters.length-1; playerLevel=1; playerXP=0; playerMaxHP=maxHpForLevel(1); playerHP=playerMaxHP; renderChars(); applyCharacter(characters[selChar],false); this.classList.remove('open'); });   // NEW CHARACTERS START AT LEVEL 1 ALWAYS (Jonathan's order): the live level / XP are reset to a fresh level 1 BEFORE renderChars — onCharacterApplied would otherwise keep the loaded account progress, and the new character would inherit the existing character's level
-      document.getElementById('deleteBtn').addEventListener('click',function(){ if(characters.length<=1) return; characters.splice(selChar,1); selChar=Math.max(0,selChar-1); renderChars(); if(characters[selChar]) applyCharacter(characters[selChar],false); });
+      document.getElementById('createForm').addEventListener('submit',function(e){ e.preventDefault(); if(!accountSignedIn()){ document.getElementById('connStatus').textContent='Only the default hero for now — sign in with your Inuverse account (left panel) and you can create more characters.'; this.classList.remove('open'); return; } var n=document.getElementById('newName').value.trim(); if(!n) return; if(nameReservedForOther(n)){ document.getElementById('connStatus').textContent='That name is reserved in the Hub. Pick another.'; return; } characters.push({name:n,level:1,loc:'Quantum Vale',coat:selCreateCoat}); selChar=characters.length-1; playerLevel=1; playerXP=0; playerMaxHP=maxHpForLevel(1); playerHP=playerMaxHP; renderChars(); applyCharacter(characters[selChar],false); refreshDeleteGate(); this.classList.remove('open'); });   // NEW CHARACTERS START AT LEVEL 1 ALWAYS (Jonathan's order): the live level / XP are reset to a fresh level 1 BEFORE renderChars — onCharacterApplied would otherwise keep the loaded account progress, and the new character would inherit the existing character's level
+      /* DELETE CHARACTER (Jonathan's order): the Delete button is
+         GRAYED OUT for guests, and grayed out whenever only ONE hero
+         remains — a lone hero can never be deleted, and no pop-up
+         argues about it. When the button IS live (signed in, 2+
+         heroes) a tap still does not delete: it opens the confirm
+         sheet, and the character is deleted only after the word
+         DELETE is typed into its box (any case — delete, Delete,
+         DELETE all count). No typed word, no delete. */
+      function refreshDeleteGate(){
+        var b=document.getElementById('deleteBtn'); if(!b) return;
+        var ok=accountSignedIn() && characters.length>1;
+        b.style.opacity = ok ? '' : '0.55';
+        b.title = ok ? '' : (!accountSignedIn() ? 'Sign in with your Inuverse account to delete a character' : 'You cant delete your only hero');
+      }
+      refreshDeleteGate();
+      var deleteConfirmInput=document.getElementById('deleteConfirmInput');
+      var deleteConfirmBtn=document.getElementById('deleteConfirmBtn');
+      function deleteTypedOK(){ return !!deleteConfirmInput && deleteConfirmInput.value.trim().toLowerCase()==='delete'; }
+      function syncDeleteConfirmBtn(){ if(!deleteConfirmBtn) return; var ok=deleteTypedOK(); deleteConfirmBtn.disabled=!ok; deleteConfirmBtn.style.opacity=ok?'':'0.45'; }
+      if(deleteConfirmInput){
+        deleteConfirmInput.addEventListener('input',syncDeleteConfirmBtn);
+        deleteConfirmInput.addEventListener('keydown',function(e){ if(e.key==='Enter' && deleteTypedOK() && deleteConfirmBtn) deleteConfirmBtn.click(); });
+      }
+      document.getElementById('deleteBtn').addEventListener('click',function(){
+        if(!accountSignedIn() || characters.length<=1) return;   // the grayed-out states never delete and never pop anything up
+        var ch=characters[selChar]; if(!ch) return;
+        document.getElementById('deleteCharName').textContent=ch.name||'this character';
+        if(deleteConfirmInput){ deleteConfirmInput.value=''; syncDeleteConfirmBtn(); }
+        var dm=document.getElementById('deleteCharModal'); closeAllDialogs(dm); dm.classList.add('open');   // MENUS NEVER STACK: the confirm opens alone
+        setTimeout(function(){ try{ if(deleteConfirmInput) deleteConfirmInput.focus(); }catch(e){} },60);
+      });
+      if(deleteConfirmBtn) deleteConfirmBtn.addEventListener('click',function(){
+        if(!deleteTypedOK()) return;   // no typed DELETE, no delete — ever
+        if(characters.length<=1) return;
+        document.getElementById('deleteCharModal').classList.remove('open');
+        if(deleteConfirmInput) deleteConfirmInput.value='';
+        characters.splice(selChar,1); selChar=Math.max(0,selChar-1); renderChars(); if(characters[selChar]) applyCharacter(characters[selChar],false);
+        refreshDeleteGate();   // down to one hero again — the button grays straight back out
+      });
       document.getElementById('customizeBtn').addEventListener('click',function(){ var em3 = document.getElementById('editorModal'); closeAllDialogs(em3); em3.classList.add('open'); });   // MENUS NEVER STACK: the editor opens alone
       // Editor wiring
       document.querySelectorAll('#coatChips .chip').forEach(function(b){ b.addEventListener('click',function(){ applyCoat(b.getAttribute('data-coat')); if(characters[selChar]) characters[selChar].coat=b.getAttribute('data-coat'); }); });
@@ -24706,6 +24947,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         if (sb){ sb.style.display = 'block'; document.getElementById('signedInEmail').textContent = em; document.getElementById('signedInName').textContent = myDisplayName(); }
         syncLevelUI();
         refreshCreateGate();
+        if (typeof refreshDeleteGate === 'function') refreshDeleteGate();   // DELETE GATE: guests and lone-hero accounts see Delete grayed out — refreshed the moment sign-in lands, like the create gate
         syncAccountDisplayName();   // DISPLAY NAME SYNC: menu, signed-in box and character menu all show the account's real display name the moment sign-in lands
         if (typeof refreshGuestUI === 'function') refreshGuestUI();
       }
@@ -24717,6 +24959,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         if (sb) sb.style.display = 'none';
         updateHpBoxName();
         refreshCreateGate();
+        if (typeof refreshDeleteGate === 'function') refreshDeleteGate();
         if (typeof refreshGuestUI === 'function') refreshGuestUI();
       }
       var authTouched=false, authPersistenceReady=false;
@@ -25034,6 +25277,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         listenPresence();
         listenVale();
         startValePolling();
+        watchProfileQuests();   // QUEST SYNC: adopt quest progress another device saves to this account, live (see watchProfileQuests)
+        refreshHubToken();   // cache the ID token the pagehide REST flush merges the profile with
         /* stale-record sweeper: re-run the reconcile against the
            last snapshot every 5s, so a record whose heartbeat has
            stopped expires from view (PEER_EXPIRY_MS) even when no
@@ -25060,8 +25305,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
       }
       /* ---- 3D MULTIPLAYER SYNC — hub/tables/vale3d/<uid> ----
          Precise Vale positions (the Hub's 2D presence grid is too coarse
-         for a 3D world): written ~4x/sec while connected, removed on
-         disconnect. Every other record becomes a full QI avatar in the
+         for a 3D world): written up to ~10x/sec while moving (100ms
+         ticks through the moved-gate), removed on disconnect. Every other record becomes a full QI avatar in the
          world — interpolated movement, the player's own coat, a friendly
          nameplate with their name and level. */
       var valeShotSeq = 0;   // bumped on every arrow loosed — peers play the release animation when it changes
@@ -25074,7 +25319,36 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
            back with him and plays the release jolt the moment he
            looses. All plain values on the vale3d record, the same
            shape discipline as the rest of the record. */
-        return { name:myDisplayName(), x:Math.round(player.position.x*100)/100, z:Math.round(player.position.z*100)/100, y:Math.round(player.position.y*100)/100, yaw:Math.round(player.rotation.y*1000)/1000, lvl:playerLevel, coat:myCoatKey(), run:moveSpeedNow>0.4, bow:(typeof effWeaponTierIdx === 'function' ? effWeaponTierIdx() : (typeof weaponTierIdx === 'function' ? weaponTierIdx() : 0)), rb:((typeof robotOn === 'function' && robotOn()) ? 1 : 0), wpn:(weaponType === 'sword' ? 1 : weaponType === 'staff' ? 2 : 0), by:Math.round((typeof bowOrbitYaw === 'number' ? bowOrbitYaw : 0)*1000)/1000, ba:Math.round((typeof bowAimBlend === 'number' ? bowAimBlend : 0)*100)/100, bd:Math.round((typeof drawT === 'number' ? drawT : 0)*100)/100, sh:valeShotSeq, egg:(typeof eggOut === 'string' ? eggOut : ''), egr:((typeof eggOut === 'string' && eggOut && typeof dragonData !== 'undefined' && dragonData[eggOut] && !dragonData[eggOut].h) ? Math.max(0, DRAGON_HATCH_STEPS - (dragonData[eggOut].s || 0)) : 0), ts:firebase.database.ServerValue.TIMESTAMP };   // bow = the EQUIPPED weapon's EFFECTIVE tier (Quantum while the robot skin is on), wpn = which weapon (0 bow, 1 sword, 2 staff) — peers build and pose the actual weapon; rb = the robot skin flag, honoured by peers ONLY on the owner's uid (see applyValeSnapshot); egg / egr = the egg out following this player and its steps remaining — every other screen trails the egg behind its owner with the counter over it (see updatePeerEggs)
+        var __rec = { name:myDisplayName(), x:Math.round(player.position.x*100)/100, z:Math.round(player.position.z*100)/100, y:Math.round(player.position.y*100)/100, yaw:Math.round(player.rotation.y*1000)/1000, lvl:playerLevel, coat:myCoatKey(), run:moveSpeedNow>0.4, bow:(typeof effWeaponTierIdx === 'function' ? effWeaponTierIdx() : (typeof weaponTierIdx === 'function' ? weaponTierIdx() : 0)), rb:((typeof robotOn === 'function' && robotOn()) ? 1 : 0), wpn:(weaponType === 'sword' ? 1 : weaponType === 'staff' ? 2 : 0), by:Math.round((typeof bowOrbitYaw === 'number' ? bowOrbitYaw : 0)*1000)/1000, ba:Math.round((typeof bowAimBlend === 'number' ? bowAimBlend : 0)*100)/100, bd:Math.round((typeof drawT === 'number' ? drawT : 0)*100)/100, sh:valeShotSeq, egg:(typeof eggOut === 'string' ? eggOut : ''), egr:((typeof eggOut === 'string' && eggOut && typeof dragonData !== 'undefined' && dragonData[eggOut] && !dragonData[eggOut].h) ? Math.max(0, DRAGON_HATCH_STEPS - (dragonData[eggOut].s || 0)) : 0), ts:firebase.database.ServerValue.TIMESTAMP };   // bow = the EQUIPPED weapon's EFFECTIVE tier (Quantum while the robot skin is on), wpn = which weapon (0 bow, 1 sword, 2 staff) — peers build and pose the actual weapon; rb = the robot skin flag, honoured by peers ONLY on the owner's uid (see applyValeSnapshot); egg / egr = the egg out following this player and its steps remaining — every other screen trails the egg behind its owner with the counter over it (see updatePeerEggs)
+        /* DRAGON SYNC (Jonathan's order): the record ALSO carries the
+           dragon state, so every other screen builds this player's
+           actual dragon and flies it exactly as the rider sees it —
+           dg = the summoned dragon's colour id ('' = none out),
+           da = its growth stage, dm = mounted, dfl = flying,
+           dalt = the flight altitude over the ground, and the stunt
+           triple ds / dsp / dsd (stunt kind 0 none / 1 roll / 2 loop,
+           its progress 0..1, the roll's direction) so a barrel roll
+           or loop replays on the peer's screen too. Before this, the
+           record carried NONE of it: peers planted the rider on the
+           ground with no dragon at all and chased his flight-speed
+           ground shadow in 250ms steps — the "teleporting all over
+           the place" he reported. Peers read the fields in
+           applyValeSnapshot and drive the dragon in
+           updatePeerDragons. */
+        __rec.dg = (typeof dragonOut === 'string' ? dragonOut : '');
+        __rec.da = (__rec.dg && typeof dragonData !== 'undefined' && dragonData[__rec.dg]) ? Math.max(1, Math.min(3, dragonData[__rec.dg].a || 1)) : 0;
+        __rec.dm = (typeof dragonMounted !== 'undefined' && dragonMounted) ? 1 : 0;
+        __rec.dfl = (typeof dragonFlying !== 'undefined' && dragonFlying) ? 1 : 0;
+        __rec.dalt = Math.round((typeof dragonFlyAlt === 'number' && isFinite(dragonFlyAlt) ? dragonFlyAlt : 0) * 100) / 100;
+        __rec.ds = (typeof dragonStunt !== 'undefined' && dragonStunt) ? (dragonStunt.type === 'loop' ? 2 : 1) : 0;
+        __rec.dsp = (typeof dragonStunt !== 'undefined' && dragonStunt && dragonStunt.dur) ? Math.round(Math.max(0, Math.min(1, dragonStunt.t / dragonStunt.dur)) * 100) / 100 : 0;
+        __rec.dsd = (typeof dragonStunt !== 'undefined' && dragonStunt) ? (dragonStunt.dir || 1) : 1;
+        /* WRITE INSURANCE: a field that comes out undefined makes
+           the database reject the WHOLE record write — one bad field
+           would silently take this player invisible to everyone.
+           Strip any undefined field before the record ever leaves. */
+        for (var __rk in __rec) if (__rec[__rk] === undefined) delete __rec[__rk];
+        return __rec;
       }
       /* PUBLISHING MUST NEVER LATCH OFF (root-cause fix): the old
          writeVale set valeDenied=true on the FIRST refused write and
@@ -25103,7 +25377,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         if(!valeRef) return;
         if (!force && valeDeniedAt && Date.now() - valeDeniedAt < 3000) return;   // brief backoff after a refusal — then the writer retries on its own
         var p = player.position;
-        var bowKey = [(typeof weaponType !== 'undefined' ? weaponType : 'bow'), (typeof effWeaponTierIdx === 'function' ? effWeaponTierIdx() : 0), ((typeof robotOn === 'function' && robotOn()) ? 'R' : ''), Math.round((typeof drawT === 'number' ? drawT : 0) * 16), Math.round((typeof bowOrbitYaw === 'number' ? bowOrbitYaw : 0) * 8), valeShotSeq, (typeof eggOut === 'string' ? eggOut : '')].join('|');   // the car state rides the change key too — bringing the car out / putting it away / repainting it / taking the wheel / climbing into a passenger seat all republish at once, so peers see it the moment it happens   // the robot flag rides the change key too — toggling the skin republishes at once, so peers see the robot (and its weapons) the moment it changes; the egg id rides it as well, so putting an egg out / away republishes at once and peers see it the moment it happens
+        var bowKey = [(typeof weaponType !== 'undefined' ? weaponType : 'bow'), (typeof effWeaponTierIdx === 'function' ? effWeaponTierIdx() : 0), ((typeof robotOn === 'function' && robotOn()) ? 'R' : ''), Math.round((typeof drawT === 'number' ? drawT : 0) * 16), Math.round((typeof bowOrbitYaw === 'number' ? bowOrbitYaw : 0) * 8), valeShotSeq, (typeof eggOut === 'string' ? eggOut : ''), (typeof dragonOut === 'string' ? dragonOut : ''), ((typeof dragonMounted !== 'undefined' && dragonMounted) ? 1 : 0), ((typeof dragonFlying !== 'undefined' && dragonFlying) ? 1 : 0), ((typeof dragonStunt !== 'undefined' && dragonStunt) ? dragonStunt.type : '')].join('|');   // the car state rides the change key too — bringing the car out / putting it away / repainting it / taking the wheel / climbing into a passenger seat all republish at once, so peers see it the moment it happens   // the robot flag rides the change key too — toggling the skin republishes at once, so peers see the robot (and its weapons) the moment it changes; the egg id rides it as well, so putting an egg out / away republishes at once and peers see it the moment it happens
         var moved = Math.abs(p.x-lastValeWrite.x) > 0.12 || Math.abs(p.z-lastValeWrite.z) > 0.12 || Math.abs(p.y-(lastValeWrite.y || 0)) > 0.12 || Math.abs(player.rotation.y-lastValeWrite.yaw) > 0.04 || bowKey !== lastValeWrite.bow;   // height is movement too (the y term): a dragon climbing straight up over the Spider Queen republishes at once, so her referee's aim height never lags a climb by the 4s heartbeat   // a drawing bow or a loosed arrow is "movement" too — it republishes at the 250ms tick so peers see the draw and the shot as they happen
         var now = Date.now();
         if (!force && !moved && now - lastValeWrite.t < 4000) return;
@@ -25126,7 +25400,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         }
         writeVale(true);
         if (valeTimer) clearInterval(valeTimer);
-        valeTimer=setInterval(function(){ writeVale(false); }, 250);
+        valeTimer=setInterval(function(){ writeVale(false); }, 100);   // 100ms ticks (was 250ms): the moved-gate still decides what actually goes out, but a fast flyer or a hard camera turn now publishes up to 10x/sec, so peer snapshot interpolation (see updatePeers) always has fresh brackets to blend between — at 250ms a flying dragon crossed ~9 units between records and the peer view jumped the gap
         window.__syncValeNow=function(){ writeVale(true); };
       }
       function stopSync(){
@@ -25142,7 +25416,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         /* detach the sync listeners too — otherwise they keep running
            after sign-out (with no uid to filter self by) and the
            "listening" flags would block a clean re-attach on next login */
-        if(hubDb){ try{ hubDb.ref('hub/tables/vale3d').off(); }catch(e){} try{ hubDb.ref('hub/presence').off(); }catch(e){} }
+        if(hubDb){ try{ hubDb.ref('hub/tables/vale3d').off(); }catch(e){} try{ hubDb.ref('hub/presence').off(); }catch(e){} try{ if (hubUid) hubDb.ref('hub/users/' + hubUid + '/valeQuestTs').off(); }catch(e){} }
+        questWatchOn = false;   // the quest watcher dies with the session — the next sign-in re-arms it
         valeListening=false; presenceListening=false; valeDenied=false; valeListenDenied=false;
         Object.keys(peerAvatars).forEach(function(k){ removePeer(k); });
       }
@@ -25160,6 +25435,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
          (PEER_EXPIRY_MS) — a dead session cannot stack up. */
       window.addEventListener('pagehide', function(){
         try { saveProgress(); } catch(e){}   // best-effort flush of XP / level / crystals before the page goes away
+        try { flushProgressViaRest(); } catch(e){}   // DURABLE FLUSH: the same profile merge over REST with keepalive — lands even when the phone kills the page before the SDK socket flushes (a quest accepted a breath before switching apps is the case this exists for)
         try {
           if (!hubUid || typeof fetch !== 'function') return;
           fetch(FB_CFG.databaseURL + '/hub/tables/vale3d/' + hubUid + '.json', { method:'DELETE', keepalive:true }).catch(function(){});
@@ -25250,6 +25526,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         var c = coatPaletteFor(robot ? 'robot' : coatKey);   // a preset key OR a colour-wheel hex — peers wear the exact colour its owner picked; the robot form wears the robot palette
         var geos = peerGeos(robot ? 'robot' : coatKey, c);
         var g = new THREE.Group();          // world position / facing
+        g.rotation.order = 'YXZ';   // FLIGHT STUNTS: a peer rider pitches / rolls WITH their dragon mid-stunt — yaw first, then pitch / roll in their own frame, the local player's own order
         var qm = new THREE.Group(); g.add(qm);        // model root — the gait bob rides here, like qi inside player
         var pBody = new THREE.Group(); qm.add(pBody);
         var pHips = new THREE.Group(); pBody.add(pHips);
@@ -25399,6 +25676,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         var pRefs = p.group.userData.refs;
         if (pRefs && pRefs.bow && pRefs.bow.visual) for (var rsi9 = bowSpinFx.length - 1; rsi9 >= 0; rsi9--) if (bowSpinFx[rsi9].owner === pRefs.bow.visual) bowSpinFx.splice(rsi9, 1);   // the peer's Quantum-bow motes stop spinning with the peer gone
         if (p.eggGroup){ scene.remove(p.eggGroup); p.eggGroup = null; }   // the peer's following egg goes with them
+        if (p.dragon){ if (typeof dragonGhosts !== 'undefined') dragonGhosts.push({ group:p.dragon, k:1, S:(p.dragonPartsP ? p.dragonPartsP.S : 1), dur:0.32 }); else scene.remove(p.dragon); p.dragon = null; p.dragonPartsP = null; }   // the peer's dragon fades out on the shared ghost pass, exactly like a local dismissal — never a pop
         if (p.eggPlate && p.eggPlate.el && p.eggPlate.el.parentNode) p.eggPlate.el.parentNode.removeChild(p.eggPlate.el);
         scene.remove(p.group);
         if (p.plate && p.plate.el && p.plate.el.parentNode) p.plate.el.parentNode.removeChild(p.plate.el);
@@ -25461,13 +25739,44 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
               var grp = buildPeerAvatar(v.coat || 'starlight', pBowTier, pBowType, pRobot);
               grp.position.set(px, walkerH(px, pz), pz);
               scene.add(grp);
-              p = { group:grp, coatKey:(v.coat || 'starlight'), robot:pRobot, plate:makePlate(pname, plvl, 'Quantum Vale', true), tx:px, tz:pz, tyaw:pyaw, name:pname, lvl:plvl, bob:Math.random()*6, gait:Math.random()*6, amp:0, speed:0, phase:Math.random()*6.28, bowTier:pBowTier, bowType:pBowType, bowRobot:pRobot, bowYaw:0, bowAim:0, bowDraw:0, shotSeq:(typeof v.sh === 'number' ? v.sh : 0), shotT:-1 };
+              p = { group:grp, coatKey:(v.coat || 'starlight'), robot:pRobot, plate:makePlate(pname, plvl, 'Quantum Vale', true), tx:px, tz:pz, tyaw:pyaw, name:pname, lvl:plvl, bob:Math.random()*6, gait:Math.random()*6, amp:0, speed:0, phase:Math.random()*6.28, bowTier:pBowTier, bowType:pBowType, bowRobot:pRobot, bowYaw:0, bowAim:0, bowDraw:0, shotSeq:(typeof v.sh === 'number' ? v.sh : 0), shotT:-1, buf:[], lastRecTs:0, missingSince:0, dgId:'', dgStage:1, dm:0, dfl:0, dalt:0, dsCode:0, dsProg:0, dsDir:1, dragon:null, dragonPartsP:null, dragonFor:'', dragonStage:0, dragonRobot:false, dSpawnK:1, dPos:null, dFlapPhase:Math.random()*6, dFlapAmp:0, dGaitPhase:Math.random()*6, dPrevX:0, dPrevZ:0, dDirF:1, dDirX:0, rideBlend:0, rideK:0, stunt:null, smpAlt:0, smpDm:0 };
               peerAvatars[k] = p;
             }
+            var recTs = (typeof v.ts === 'number' && isFinite(v.ts)) ? v.ts : 0;
+            if (recTs && p.lastRecTs && recTs < p.lastRecTs) return;   // STALE FEED (the teleport fix, record side): the REST poll and the socket listener race, and a slow poll response can land AFTER a fresher socket snapshot — applying it would yank the peer back to where they were a second ago, then the next record flings them forward again. A record older than the newest already applied is ignored outright.
+            var recDup = !!(recTs && recTs === p.lastRecTs);
+            if (recTs) p.lastRecTs = recTs;
+            p.missingSince = 0;
             p.dunHidden = inDungeonArea(px, pz) && partyIdOf(k) !== myPartyInstance();   // DUNGEON INSTANCING (Jonathan's order): a player inside the Shadow Dungeon belongs to their own instance — solo theirs alone, a party's shared — and is simply not THERE in ours: no body, no plate, unless they're in our party
             p.tx = px; p.tz = pz; p.tyaw = pyaw; p.run = !!v.run;
+            /* SNAPSHOT STREAM: every fresh record becomes a
+               timestamped snapshot in the peer's buffer — updatePeers
+               renders the peer a beat in the past, interpolating
+               between the two snapshots that bracket the render
+               instant, so motion is continuous at any speed (see
+               samplePeerSnap). Duplicates (the 5s sweeper re-applying
+               the last snapshot) never re-push. */
+            if (!recDup){
+              p.buf.push({ rt:performance.now() / 1000, x:px, y:(typeof v.y === 'number' && isFinite(v.y)) ? v.y : null, z:pz, yaw:pyaw, alt:(typeof v.dalt === 'number' && isFinite(v.dalt)) ? Math.max(0, v.dalt) : 0, dm:(v.dm ? 1 : 0) });
+              if (p.buf.length > 14) p.buf.splice(0, p.buf.length - 14);
+            }
             p.eggId = (typeof v.egg === 'string' && v.egg && dragonDef(v.egg)) ? v.egg : '';   // PEER EGG: the egg this player has out following them (colour id) — updatePeerEggs builds and trails it
             p.eggRem = (typeof v.egr === 'number' && isFinite(v.egr)) ? Math.max(0, Math.round(v.egr)) : 0;   // …and the steps remaining over it
+            /* DRAGON SYNC (Jonathan's order): the peer's dragon state
+               rides the same record — which dragon is out, its stage,
+               mounted / flying, the flight altitude and the stunt
+               triple. updatePeerDragons builds the dragon from these
+               and flies it exactly as the rider's screen does. A
+               record from before these fields existed simply reads
+               as no dragon out. */
+            p.dgId = (typeof v.dg === 'string' && v.dg && dragonDef(v.dg)) ? v.dg : '';
+            p.dgStage = (typeof v.da === 'number' && isFinite(v.da)) ? Math.max(1, Math.min(3, Math.round(v.da))) : 1;
+            p.dm = v.dm ? 1 : 0;
+            p.dfl = v.dfl ? 1 : 0;
+            p.dalt = (typeof v.dalt === 'number' && isFinite(v.dalt)) ? Math.max(0, v.dalt) : 0;
+            p.dsCode = (typeof v.ds === 'number' && isFinite(v.ds)) ? Math.max(0, Math.min(2, Math.round(v.ds))) : 0;
+            p.dsProg = (typeof v.dsp === 'number' && isFinite(v.dsp)) ? Math.max(0, Math.min(1, v.dsp)) : 0;
+            p.dsDir = (typeof v.dsd === 'number' && v.dsd < 0) ? -1 : 1;
             /* WEAPON SYNC: the peer's weapon state rides their record —
                which weapon + its tier (rebuild the visual when either
                changes), orbit bearing, aim blend, draw fraction and
@@ -25489,7 +25798,23 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             }
           } catch (recErr) { /* one bad record never blocks the others */ }
         });
-        Object.keys(peerAvatars).forEach(function(k){ if (!data[k] || valeRecordStale(data[k], nowMs)) removePeer(k); });
+        /* REMOVAL GRACE (the vanishing-players fix — Jonathan's
+           report: other players missing "most of the time"): a peer
+           whose record is merely ABSENT from one snapshot is no
+           longer removed on the spot. The socket listener and the
+           REST poll race, and a snapshot generated a breath before a
+           peer's write lands used to delete their avatar outright —
+           players blinked out of the world and popped back on the
+           next feed. Absence now only MARKS the peer; removal waits
+           out a grace window (or a plainly old last heartbeat). A
+           record that is present but STALE still removes at once —
+           that's a dead session, not a race. */
+        Object.keys(peerAvatars).forEach(function(k){
+          var rp = peerAvatars[k]; if (!rp) return;
+          if (data[k]){ if (valeRecordStale(data[k], nowMs)) removePeer(k); return; }
+          if (!rp.missingSince) rp.missingSince = nowMs;
+          if (nowMs - rp.missingSince > 6000 || (rp.lastRecTs && nowMs - rp.lastRecTs > 12000)) removePeer(k);
+        });
       }
       function listenVale(){
         if(!hubDb || valeListening) return; valeListening = true;
@@ -25599,6 +25924,262 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           p.eggGroup.rotation.y = gyaw;
         }
       }
+      /* ---- SNAPSHOT INTERPOLATION (the teleport fix) ----
+         Peers are rendered PEER_INTERP_DELAY in the past, blended
+         between the two buffered snapshots that bracket the render
+         instant. The writer publishes up to ~10x/sec while moving,
+         so two snapshots almost always bracket the instant and the
+         motion between them is one continuous glide — at walking
+         pace, at mounted gallop, at full flight speed, and through
+         the hard direction swings a mouse-camera steer makes (the
+         camera turn IS the facing turn in this game, so a mouse
+         whip used to teleport the peer view sideways between
+         records). Past the newest snapshot the peer extrapolates on
+         his last velocity for a short cap, then holds still — a
+         stalled feed freezes a peer in place, it never flings him. */
+      var PEER_INTERP_DELAY = 0.30;
+      function samplePeerSnap(p, rt){
+        var buf = p.buf;
+        if (!buf || !buf.length) return null;
+        var first = buf[0], last = buf[buf.length - 1];
+        if (rt <= first.rt) return { x:first.x, y:first.y, z:first.z, yaw:first.yaw, alt:first.alt, dm:first.dm };
+        if (rt >= last.rt){
+          var ex = 0, ey = 0, ez = 0;
+          if (buf.length > 1){
+            var pv = buf[buf.length - 2], span = Math.max(0.05, last.rt - pv.rt), over = Math.min(0.25, rt - last.rt);
+            ex = (last.x - pv.x) / span * over; ez = (last.z - pv.z) / span * over;
+            if (last.y !== null && pv.y !== null && typeof last.y !== 'undefined' && typeof pv.y !== 'undefined') ey = (last.y - pv.y) / span * over;
+          }
+          return { x:last.x + ex, y:(last.y === null || typeof last.y === 'undefined') ? last.y : last.y + ey, z:last.z + ez, yaw:last.yaw, alt:last.alt, dm:last.dm };
+        }
+        for (var si = 0; si < buf.length - 1; si++){
+          var A = buf[si], B = buf[si + 1];
+          if (rt >= A.rt && rt <= B.rt){
+            var f = (B.rt - A.rt) > 0.001 ? (rt - A.rt) / (B.rt - A.rt) : 0;
+            var yy = (A.y === null || B.y === null || typeof A.y === 'undefined' || typeof B.y === 'undefined') ? (B.y !== null && typeof B.y !== 'undefined' ? B.y : A.y) : A.y + (B.y - A.y) * f;
+            return { x:A.x + (B.x - A.x) * f, y:yy, z:A.z + (B.z - A.z) * f, yaw:A.yaw + wrapAng(B.yaw - A.yaw) * f, alt:A.alt + (B.alt - A.alt) * f, dm:B.dm };
+          }
+        }
+        return { x:last.x, y:last.y, z:last.z, yaw:last.yaw, alt:last.alt, dm:last.dm };
+      }
+      /* ---- PEER DRAGONS (Jonathan's order: "they need to see the
+         dragon just as I see it, animation while flying and all") ----
+         Every peer whose record carries a dragon out (dg) gets the
+         REAL dragon here — the same buildDragonMesh the rider's own
+         screen builds, in the dragon's own colours (the robot
+         dragon's turquoise included, owner-gated exactly like the
+         avatar's skin) — driven by the same maths updateDragon runs:
+         mounted, it sits exactly under its rider at the record's
+         flight altitude; unmounted, it runs the same
+         follow-the-player chase the local dragon runs, trailing
+         behind its owner. Wing flap phase / amplitude, the flying
+         leg dangle, the grounded gait, tail and head life and the
+         drop dragons' auras all run on the same formulas, and a
+         synced stunt (ds) replays the barrel roll / loop on the
+         dragon AND its rider together. Summon and dismissal fade
+         through the shared dragonGhosts pass, like the local
+         dragon's — a peer's dragon never pops in or out either. */
+      function peerDragonDef(id, robot){
+        var df = dragonDef(id); if (!df) return null;
+        if (robot) return { id:df.id, name:df.name, hex:0x22b8cf, css:'#22b8cf', belly:0xd7f2f7, accent:0x083f52, glow:0xb26bff, robot:true };   // the robot dragon's turquoise, mirroring dragonEffDef
+        return df;
+      }
+      var _peerStuntQ = null, _peerStuntOff = null;
+      function updatePeerDragons(dt, t){
+        for (var k in peerAvatars){
+          var p = peerAvatars[k]; if (!p || !p.group) continue;
+          var want = (p.dgId && !p.dunHidden) ? p.dgId : '';
+          var wantStage = p.dgStage || 1;
+          if (want && (!p.dragon || p.dragonFor !== want || p.dragonStage !== wantStage || p.dragonRobot !== !!p.robot)){
+            if (p.dragon){ dragonGhosts.push({ group:p.dragon, k:1, S:(p.dragonPartsP ? p.dragonPartsP.S : 1), dur:0.32 }); p.dragon = null; p.dragonPartsP = null; }
+            var df2 = peerDragonDef(want, !!p.robot);
+            if (df2){
+              var built = buildDragonMesh(df2, wantStage);
+              p.dragon = built.group; p.dragonPartsP = built;
+              p.dragonFor = want; p.dragonStage = wantStage; p.dragonRobot = !!p.robot;
+              p.dragon.rotation.order = 'YXZ';   // stunt pitch / roll compose on the facing, like the local dragon's group
+              p.dragon.userData.noCull = true;
+              if (!p.dPos) p.dPos = { x:p.group.position.x, y:p.group.position.y, z:p.group.position.z, yaw:p.group.rotation.y };
+              p.dragon.position.set(p.dPos.x, p.dPos.y, p.dPos.z);
+              p.dragon.rotation.y = p.dPos.yaw;
+              scene.add(p.dragon);
+              p.dSpawnK = 0;   // SPAWN-IN: fade + grow over ~0.35s, the local dragon's own entrance
+              if (typeof dragonFadeSet === 'function') dragonFadeSet(p.dragon, 0);
+              p.dragon.scale.setScalar(built.S * 0.7);
+            }
+          }
+          if (!want && p.dragon){
+            dragonGhosts.push({ group:p.dragon, k:1, S:(p.dragonPartsP ? p.dragonPartsP.S : 1), dur:0.32 });
+            p.dragon = null; p.dragonPartsP = null; p.dragonFor = ''; p.stunt = null;
+            p.group.rotation.x = 0; p.group.rotation.z = 0;
+          }
+          if (!p.dragon || !p.dragonPartsP) continue;
+          var P = p.dragonPartsP, grp = p.dragon;
+          grp.visible = (mode === 'play') && !p.dunHidden;
+          if (!grp.visible) continue;
+          if (!p.dPos) p.dPos = { x:p.group.position.x, y:p.group.position.y, z:p.group.position.z, yaw:p.group.rotation.y };
+          var dp = p.dPos;
+          var rx = p.group.position.x, rz = p.group.position.z, ryaw = p.group.rotation.y;
+          var alt = (typeof p.smpAlt === 'number') ? p.smpAlt : (p.dalt || 0);
+          var mounted = !!p.dm;
+          var flapSpeed, flapAmp;
+          if (mounted){
+            dp.x = rx; dp.z = rz;
+            dp.y = walkerH(rx, rz) + alt;
+            dp.yaw = ryaw;
+            var airNow = !!p.dfl || alt > 0.02;   // LANDING FLAP, same rule as the local dragon: any altitude left means still flying
+            flapSpeed = airNow ? 7 : (p.speed > 0.5 ? 2.4 : 0.9);
+            flapAmp = airNow ? 0.75 : 0.22;
+          } else {
+            var stage = wantStage;
+            var back = stage === 1 ? 3.4 : 5.6;   // the local follower's distances — the baby rides the shoulder, the grown dragons trail well behind
+            var ftx = rx - Math.sin(ryaw) * back + Math.cos(ryaw) * (stage === 1 ? 1.6 : 0);
+            var ftz = rz - Math.cos(ryaw) * back - Math.sin(ryaw) * (stage === 1 ? 1.6 : 0);
+            var fdx = ftx - dp.x, fdz = ftz - dp.z;
+            var fdist = Math.hypot(fdx, fdz);
+            if (fdist > 34){ dp.x = ftx; dp.z = ftz; }   // left far behind (a teleport, a portal): catches up in a blink, like the local follower
+            else if (fdist > 0.05){
+              var fspd = Math.min(fdist * 2.4, 12.5 + (p.speed || 0) * 0.95);
+              dp.x += fdx / fdist * Math.min(fdist, fspd * dt);
+              dp.z += fdz / fdist * Math.min(fdist, fspd * dt);
+              var fwantYaw = Math.atan2(fdx, fdz), fdyw = fwantYaw - dp.yaw;
+              while (fdyw > Math.PI) fdyw -= Math.PI * 2;
+              while (fdyw < -Math.PI) fdyw += Math.PI * 2;
+              dp.yaw += fdyw * Math.min(1, dt * 6);
+            }
+            var gy2 = walkerH(dp.x, dp.z);
+            var hoverB = stage === 1 ? 0.55 + Math.sin(t * 2.6) * 0.12 : 0;   // babies hover at the shoulder; bigger dragons walk
+            dp.y += ((gy2 + hoverB) - dp.y) * Math.min(1, dt * 8);
+            flapSpeed = stage === 1 ? 9 : (fdist > 0.4 ? 5.5 : 1.1);
+            flapAmp = stage === 1 ? 0.8 : (fdist > 0.4 ? 0.55 : 0.18);
+          }
+          /* STUNT REPLAY: ds on the record starts the same barrel
+             roll / loop the rider's screen plays — the peer runs its
+             own clock (seeded by the record's dsp progress, corrected
+             only when it drifts) through updateDragon's identical
+             eased math: the dragon turns around its body centre (the
+             loop also travels its circle) and the rider pitches /
+             rolls with it on the seat. The rider's interpolated
+             position already traces the seat — the writer's own
+             position IS the seat mid-stunt — so the dragon is seated
+             FROM the rider: its origin is the rider's position minus
+             the rotated seat offset, which lands it exactly where
+             the rider's screen has it, loop travel included. */
+          var stuntOn = false;
+          if (mounted && p.dsCode){
+            var stType = p.dsCode === 2 ? 'loop' : 'roll', stDur = p.dsCode === 2 ? 1.3 : 1.0;
+            if (!p.stunt || p.stunt.type !== stType){
+              p.stunt = { type:stType, t:(p.dsProg || 0) * stDur, dur:stDur, dir:p.dsDir || 1 };
+            } else {
+              var wantTk = (p.dsProg || 0) * p.stunt.dur;
+              if (Math.abs(wantTk - p.stunt.t) > 0.15) p.stunt.t = wantTk;   // drift correction only — the local clock drives the motion between records
+            }
+          }
+          if (p.stunt){
+            p.stunt.t += dt;
+            var stk = p.stunt.t / p.stunt.dur;
+            if (stk >= 1 || !mounted){ p.stunt = null; p.group.rotation.x = 0; p.group.rotation.z = 0; }   // finished, or the ride ended under it: cancel clean, like the local stunt
+            else {
+              stuntOn = true;
+              var ste = stk * stk * (3 - 2 * stk);
+              var sang = ste * Math.PI * 2;
+              var sPitch = p.stunt.type === 'loop' ? -sang : 0;   // the loop pitches nose-up and over backwards, the local direction
+              var sRoll = p.stunt.type === 'roll' ? sang * (p.stunt.dir || 1) : 0;
+              if (!_peerStuntQ){ _peerStuntQ = new THREE.Quaternion(); _peerStuntOff = new THREE.Vector3(); }
+              _peerStuntQ.setFromEuler(new THREE.Euler(sPitch, ryaw, sRoll, 'YXZ'));
+              var bodyH = P.S * 1.05, seatH = P.S * 1.60 - 0.54;
+              _peerStuntOff.set(0, seatH - bodyH, 0).applyQuaternion(_peerStuntQ);
+              var bcx = rx - _peerStuntOff.x, bcy = p.group.position.y - _peerStuntOff.y, bcz = rz - _peerStuntOff.z;   // the body centre, from the rider's seat
+              _peerStuntOff.set(0, bodyH, 0).applyQuaternion(_peerStuntQ);
+              grp.position.set(bcx - _peerStuntOff.x, bcy - _peerStuntOff.y, bcz - _peerStuntOff.z);
+              grp.rotation.set(sPitch, ryaw, sRoll);
+              p.group.rotation.x = sPitch; p.group.rotation.z = sRoll;   // the rider turns with the dragon, belly glued to the back
+            }
+          }
+          if (!stuntOn){
+            grp.position.set(dp.x, dp.y + (mounted ? 0 : Math.sin(t * 2.2) * 0.04), dp.z);
+            grp.rotation.set(0, dp.yaw, 0);
+            if (p.group.rotation.x || p.group.rotation.z){ p.group.rotation.x = 0; p.group.rotation.z = 0; }
+          }
+          if (p.dSpawnK < 1){   // SPAWN-IN: fade + grow to full over ~0.35s on the clamped clock, exactly the local dragon's entrance
+            p.dSpawnK = Math.min(1, p.dSpawnK + Math.min(dt, 0.05) / 0.35);
+            var spe = 1 - (1 - p.dSpawnK) * (1 - p.dSpawnK);
+            if (typeof dragonFadeSet === 'function') dragonFadeSet(grp, spe);
+            grp.scale.setScalar(P.S * (0.7 + 0.3 * spe));
+            if (p.dSpawnK >= 1){ if (typeof dragonFadeSet === 'function') dragonFadeSet(grp, 1); grp.scale.setScalar(P.S); }
+          }
+          p.dFlapPhase += flapSpeed * dt;   // SMOOTH FLAP: the phase advances by this frame's slice of the current speed — speed changes never reset or stutter the beat, same as the local dragon
+          p.dFlapAmp += (flapAmp - p.dFlapAmp) * Math.min(1, dt * 5);
+          var flap = Math.sin(p.dFlapPhase) * p.dFlapAmp;
+          if (P.parts.wingL){ P.parts.wingL.rotation.z = flap; P.parts.wingR.rotation.z = -flap; }   // the whole wing beats from its base pivot, as built
+          if (P.parts.tailG) P.parts.tailG.rotation.y = Math.sin(t * 1.8) * 0.22;
+          if (P.parts.head){ P.parts.head.rotation.y = Math.sin(t * 0.9) * 0.14; P.parts.head.position.y = (P.parts.headBaseY || 1.88) + Math.sin(t * 2.2) * 0.03; }
+          /* DRAGON LEGS, the local pair of gaits: grounded, the
+             dragon steps with the diagonal gait along its real
+             direction of travel; in the air (flying, gliding down,
+             or a baby follower — always airborne) the legs DANGLE,
+             trailing against the motion on the loose pendulum
+             follow, each on its own phase. */
+          if (P.parts.legs && P.parts.legs.length){
+            var dFlying = !!p.dfl || alt > 0 || (!mounted && wantStage === 1);
+            var dvx = (dp.x - p.dPrevX) / Math.max(dt, 0.001), dvz = (dp.z - p.dPrevZ) / Math.max(dt, 0.001);
+            var dSpd = Math.hypot(dvx, dvz);
+            if (!dFlying && dSpd > 0.35) p.dGaitPhase += (mounted ? (p.speed || 0) : dSpd) * dt * Math.max(0.35, Math.min(1.35, (mounted ? (p.speed || 0) : dSpd) / 10.5));   // the phase rate follows the dragon's actual speed — sprinting cycles faster than walking, in proportion
+            var gAmpD = mounted ? (p.speed > 4.3 ? 0.85 : p.speed > 0.35 ? 0.5 : 0) : Math.max(p.amp || 0, dSpd > 1.2 ? 0.5 : 0);
+            var sy2 = Math.sin(dp.yaw), cy2 = Math.cos(dp.yaw);
+            var vF = dvx * sy2 + dvz * cy2;          // velocity along the dragon's facing
+            var vL = dvx * cy2 - dvz * sy2;          // velocity toward its left
+            var lagK = 1 - Math.exp(-5.5 * dt);      // the loose pendulum follow
+            var dDirF = 1, dDirX = 0;
+            if (dSpd > 0.3){ dDirF = vF / dSpd; dDirX = vL / dSpd; }
+            p.dDirF += (dDirF - p.dDirF) * Math.min(1, dt * 10);
+            p.dDirX += (dDirX - p.dDirX) * Math.min(1, dt * 10);
+            var dLen = Math.hypot(p.dDirF, p.dDirX);
+            if (dLen > 0.001){ p.dDirF /= dLen; p.dDirX /= dLen; }
+            for (var lgi = 0; lgi < P.parts.legs.length; lgi++){
+              var LG = P.parts.legs[lgi];
+              var wantX, wantZ;
+              if (dFlying){
+                var swayAmt = 0.10 + Math.min(0.16, dSpd * 0.02);
+                wantX = 0.30 + Math.max(-0.55, Math.min(0.75, vF * 0.055)) + Math.sin(t * 3.1 + LG.ph) * swayAmt;         // hang + trail back against forward motion
+                wantZ = LG.side * 0.10 + Math.max(-0.5, Math.min(0.5, -vL * 0.055)) + Math.sin(t * 2.6 + LG.ph * 1.7) * swayAmt * 0.8;   // and sideways against a strafe
+              } else {
+                var phOff = ((lgi === 0 || lgi === 3) ? 0 : Math.PI);   // diagonal pairs, the avatar's gait
+                var dSwing = Math.sin(p.dGaitPhase + phOff) * gAmpD * (LG.front ? 1 : 0.8);
+                wantX = dSwing * p.dDirF;
+                wantZ = -dSwing * p.dDirX;
+              }
+              LG.cx += (wantX - LG.cx) * (dFlying ? lagK : Math.min(1, dt * 14));
+              LG.cz += (wantZ - LG.cz) * (dFlying ? lagK : Math.min(1, dt * 14));
+              LG.pivot.rotation.x = LG.cx;
+              LG.pivot.rotation.z = LG.cz;
+            }
+          }
+          p.dPrevX = dp.x; p.dPrevZ = dp.z;
+          /* DROP-DRAGON AURAS: the Shadow's drifting shadow motes and
+             the Cosmic's twinkling star shells, on the local pass's
+             own formulas — they ride the dragon group, summoned and
+             mounted alike. */
+          if (P.parts.aura){
+            var AU = P.parts.aura;
+            var spk2 = p.dSpawnK >= 1 ? 1 : (1 - (1 - p.dSpawnK) * (1 - p.dSpawnK));
+            if (AU.kind === 'shadow'){
+              AU.group.position.y = Math.sin(t * 0.55) * 0.06;
+              for (var sli = 0; sli < AU.layers.length; sli++){
+                var sly = AU.layers[sli];
+                sly.points.rotation.y = (sli ? -1 : 1) * t * (0.10 + sli * 0.06);
+                sly.points.material.opacity = sly.op * spk2 * (0.78 + 0.22 * Math.sin(t * 1.4 + sli * 2.4));
+              }
+            } else if (AU.kind === 'cosmic'){
+              for (var ali = 0; ali < AU.layers.length; ali++){
+                var aly = AU.layers[ali];
+                aly.points.rotation.y = (ali ? -1 : 1) * t * (0.22 + ali * 0.13);
+                aly.points.material.opacity = aly.op * spk2 * (0.60 + 0.40 * Math.sin(t * 2.3 + ali * 2.1));
+              }
+            }
+          }
+        }
+      }
       function updatePeers(dt, t){
         var keys = Object.keys(peerAvatars);
         for (var i = 0; i < keys.length; i++){
@@ -25606,11 +26187,24 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           var g = p.group;
           var R = g.userData.refs;
           var ox = g.position.x, oz = g.position.z;
-          var k = Math.min(1, dt * 7);
-          g.position.x += (p.tx - g.position.x) * k;
-          g.position.z += (p.tz - g.position.z) * k;
-          var dy = wrapAng(p.tyaw - g.rotation.y);
-          g.rotation.y += dy * Math.min(1, dt * 9);
+          /* SNAPSHOT INTERPOLATION (see samplePeerSnap): the peer is
+             placed at the interpolated snapshot for this instant —
+             position, height and facing all continuous. Height now
+             comes from the record itself: a rider in the air is IN
+             THE AIR on this screen, seat height, flight altitude and
+             jump arc included, instead of glued to the ground under
+             his flight path (the old code planted every peer at
+             walkerH and chased the newest record's x/z — at flight
+             speed the chase lagged ~5 units behind and lurched at
+             every record, which is exactly the teleporting he saw). */
+          var smp = samplePeerSnap(p, performance.now() / 1000 - PEER_INTERP_DELAY);
+          if (smp){
+            g.position.x = smp.x; g.position.z = smp.z;
+            if (smp.y !== null && typeof smp.y !== 'undefined') g.position.y = smp.y;
+            else g.position.y = walkerH(g.position.x, g.position.z) - QI_FOOT_MIN;   // a record with no height (written before y rode along) plants on the ground exactly as peers always did
+            g.rotation.y = smp.yaw;
+            p.smpAlt = smp.alt; p.smpDm = smp.dm;
+          }
           /* LEG GAIT (Jonathan's order): the peer's legs swing on
              their hip pivots with the AVATAR'S OWN gait — diagonal
              pairs (front-left with back-right), knees bending just
@@ -25627,10 +26221,17 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           var instSpeed = dt > 0 ? Math.hypot(g.position.x - ox, g.position.z - oz) / dt : 0;
           p.speed += (instSpeed - p.speed) * Math.min(1, dt * 8);
           var moving = p.speed > 0.35 || p.run;
-          var ampTgt = (p.speed > 0.35 ? Math.min(0.85, 0.22 + p.speed * 0.115) : 0);
+          /* MOUNT BLEND: while the peer rides, the walk gait folds
+             away and the belly sprawl (applied in the legs block
+             below) settles in — eased over the same ~0.38s as the
+             local mount transition (see dragonRideYOffset), so the
+             peer climbs on and settles smoothly, never a snap. */
+          var rbTgt = (smp && smp.dm) ? 1 : 0;
+          p.rideBlend += Math.max(-dt / 0.38, Math.min(dt / 0.38, rbTgt - p.rideBlend));
+          p.rideK = p.rideBlend * p.rideBlend * (3 - 2 * p.rideBlend);
+          var ampTgt = (p.speed > 0.35 ? Math.min(0.85, 0.22 + p.speed * 0.115) : 0) * (1 - p.rideK);
           p.amp += (ampTgt - p.amp) * Math.min(1, dt * 7);
           if (p.amp > 0.02) p.gait += dt * (3 + p.speed * 2.2) * (reduced ? 0.4 : 1);
-          g.position.y = walkerH(g.position.x, g.position.z) - QI_FOOT_MIN;   // peers plant on the same visible ground as the local player — nobody floats
           if (R){
             var ampN = p.amp / 0.85;
             if (R.model) R.model.position.y = Math.abs(Math.sin(p.gait)) * 0.055 * ampN + (moving ? 0 : Math.sin(t * 1.7 + p.phase) * 0.012);
@@ -25639,9 +26240,28 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
               for (var li = 0; li < R.legs.length; li++){
                 var L = R.legs[li];
                 var ph = p.gait + ((li === 0 || li === 3) ? 0 : Math.PI);   // diagonal gait pairs, the avatar's gait
-                L.pivot.rotation.x = Math.sin(ph) * p.amp * (L.front ? 1 : 0.8);
-                L.pivot.rotation.z = 0;
-                L.knee.rotation.x = Math.max(0, Math.sin(ph + 0.7)) * p.amp * 0.7;
+                var gaitX = Math.sin(ph) * p.amp * (L.front ? 1 : 0.8);
+                var gaitKnee = Math.max(0, Math.sin(ph + 0.7)) * p.amp * 0.7;
+                /* BELLY SPRAWL (the local rider's exact pose — see
+                   the pose pass in the avatar's own animation):
+                   mounted, the front legs stretch FORWARD flat along
+                   the dragon's back and the hind legs stretch
+                   BACKWARD flat, blended by rideK so the peer settles
+                   onto the back exactly as the rider's own screen
+                   shows him. On foot rideK is 0 and this is the plain
+                   gait, unchanged. */
+                var rk = p.rideK || 0;
+                if (L.front){
+                  L.pivot.rotation.x = gaitX * (1 - rk) - 0.98 * rk;
+                  L.pivot.rotation.z = L.side * 0.10 * rk;
+                  L.knee.rotation.x = gaitKnee * (1 - rk) + 0.22 * rk;
+                  if (L.paw) L.paw.rotation.x = 0.72 * rk;
+                } else {
+                  L.pivot.rotation.x = gaitX * (1 - rk) + 0.98 * rk;
+                  L.pivot.rotation.z = L.side * 0.12 * rk;
+                  L.knee.rotation.x = gaitKnee * (1 - rk) - 0.22 * rk;
+                  if (L.paw) L.paw.rotation.x = 2.02 * rk;
+                }
                 if (L.paw) L.paw.rotation.y = 0;   // paws locked forward, same as the avatar
               }
             }
@@ -26334,6 +26954,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         btn.addEventListener('click', function(){
           fire();
         });
+        btn.__qiPress = fire;   // SIMULTANEOUS TOUCH: the document-level dispatcher (see the touch-controls block) can fire this button's press for a second finger whose touch was mis-targeted while the joystick thumb is down — fire()'s own guard keeps it to one fire per tap
       }
       var chatDockBtn = document.getElementById('chatDockBtn');
       dockTap(chatDockBtn, openChatBox);   // the dock button and the Enter key open the same chat box
@@ -26400,6 +27021,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           updateCombat(dt, t);
           updatePeers(dt, t);
           updatePeerEggs(dt, t);   // PEER EGGS: every other player's out egg trails behind them with its steps counter (see the vale3d egg / egr fields)
+          updatePeerDragons(dt, t);   // PEER DRAGONS: every other player's summoned dragon — built, followed / ridden, flap / gait / dangle animated and stunt-replayed from their vale3d dragon fields (see updatePeerDragons)
           updateSpeechBubbles();   // chat bubbles ride over the speakers' heads
           updateForestOcclusion(dt);   // OCCLUDER FADE: ghost-fade any instanced forest tree standing on the camera→QI sight line
           updateNpcWander(dt, t);   // NPCs amble around their own areas, gait animated (local only — never synced)
