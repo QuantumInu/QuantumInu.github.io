@@ -805,7 +805,9 @@ body.inworld #chatDock{display:flex}
    it sits LEFT of the mic in the horizontal row. Phone: the dock is
    a vertical stack and the order rules in the ≤700px block put it
    UNDER the mic. Its destination menu pops ABOVE the dock on
-   desktop and BELOW it on phones. */
+   desktop; on phones it is pinned to the bottom-right of the
+   viewport so it always fits fully on screen (see the ≤700px
+   block below). */
 #tpMenu{position:absolute;bottom:calc(100% + 8px);right:0;display:none;flex-direction:column;gap:6px;z-index:36}
 #tpMenu.open{display:flex}
 #chatDock #tpMenu button{width:auto;height:44px;padding:0 14px;font-size:13.5px;font-family:Manrope,sans-serif;justify-content:flex-start;gap:8px}
@@ -838,9 +840,16 @@ body.inworld #chatDock{display:flex}
   body.targeting #chatDock{top:calc(max(8px, env(safe-area-inset-top)) + 124px)}
   /* phone stack order (Jonathan's order): the Party button sits
      ABOVE the mic, the owner Teleport button directly UNDER the
-     mic, then Chat, then Swap — and the teleport menu opens BELOW
-     the dock, not above it. (Desktop is one horizontal row in DOM
-     order: Party, Teleport, Mic, Chat, Swap — Party left of mic.) */
+     mic, then Chat, then Swap. (Desktop is one horizontal row in
+     DOM order: Party, Teleport, Mic, Chat, Swap — Party left of
+     mic.) The teleport menu no longer hangs below the dock stack:
+     the full stack is ~400px tall, so a menu opening under it ran
+     PAST THE BOTTOM of the screen (Jonathan's report). On phones
+     the menu is pinned to the VIEWPORT instead — bottom edge just
+     above the bottom safe area at the right edge, growing UPWARD —
+     so all seven destinations are always fully on screen; the
+     max-height + internal scroll is only a fallback for very
+     short (landscape-height) viewports. */
   #dragonBtn{order:-3}
   #mapBtn{order:-2}
   #invBtn{order:-1}
@@ -849,7 +858,7 @@ body.inworld #chatDock{display:flex}
   #tpBtn{order:2}
   #chatDockBtn{order:3}
   #swapBtn{order:4}
-  #tpMenu{bottom:auto;top:calc(100% + 6px)}
+  #tpMenu{position:fixed;right:8px;left:auto;top:auto;bottom:calc(14px + max(env(safe-area-inset-bottom, 0px), 0px));max-height:calc(100dvh - 120px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 }
 /* SHORT PHONES: the right-side stack shrinks a step so more of it
    fits before the internal scroll ever has to engage */
@@ -1329,7 +1338,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
 <div id="dragonHatchWrap" style="display:none;margin-top:10px;border:1px solid rgba(255,150,80,.5);background:rgba(255,120,40,.07);border-radius:8px;padding:10px 12px"><div style="font-size:12.5px;color:#ffd9b0;font-weight:700">Owner — Auto Hatch</div><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 8px">Instantly hatch every dragon egg you own — no 1,000 steps needed. The baby dragons land in Unique Items (the button under Item Storage in your Inventory), ready to summon.</div><button class="gold-btn" id="dragonAutoHatchBtn" type="button">🥚 Auto Hatch My Eggs</button><span id="dragonHatchNow" style="font-size:12px;color:#aebadd;margin-left:8px"></span></div>
 <div id="dragonResetWrap" style="display:none;margin-top:10px;border:1px solid rgba(239,127,184,.5);background:rgba(239,127,184,.06);border-radius:8px;padding:10px 12px"><div style="font-size:12.5px;color:#ffd3ea;font-weight:700">Owner — Reset Dragons</div><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 8px">Wipe EVERY dragon and egg from your account — the Dragon Breeder will sell you the eggs fresh. The reset saves to your account.</div><button class="gold-btn" id="dragonResetBtn" type="button">↺ Reset All Dragons</button><span id="dragonResetNow" style="font-size:12px;color:#aebadd;margin-left:8px"></span><div style="margin-top:10px"><button class="gold-btn" id="dragonUpgradeBtn" type="button">⬆ Fully Upgrade All Dragons</button><span id="dragonUpgradeNow" style="font-size:12px;color:#aebadd;margin-left:8px"></span><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 0">One press takes every dragon you own all the way: eggs hatched, every dragon grown to Large and flight-trained to level 3. Saves to your account.</div></div></div>
 <div id="dragonEggWrap" style="display:none;margin-top:10px;border:1px solid rgba(110,231,255,.5);background:rgba(110,231,255,.06);border-radius:8px;padding:10px 12px"><div style="font-size:12.5px;color:#c8f4ff;font-weight:700">Owner — Dragons Back Into Eggs</div><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 8px">Turn every hatched dragon you own back into its EGG — step counter at zero, stages locked back to Baby — so you can walk the 1,000 steps and test the hatching all over again. The eggs stay in Unique Items (the button under Item Storage in your Inventory). Saves to your account.</div><button class="gold-btn" id="dragonEggBtn" type="button">🥚 Turn My Dragons Back Into Eggs</button><span id="dragonEggNow" style="font-size:12px;color:#aebadd;margin-left:8px"></span></div>
-<div id="dragonFlyWrap" style="display:none;margin-top:10px;border:1px solid rgba(140,180,255,.5);background:rgba(90,140,255,.06);border-radius:8px;padding:10px 12px"><div style="font-size:12.5px;color:#cfe1ff;font-weight:700">Owner — Reset Flight Speed</div><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 8px">Reset every dragon's FLIGHT TRAINING back to level 0 — base flight speed — so you can re-test the Dragon Breeder's flight training from scratch. Saves to your account.</div><button class="gold-btn" id="dragonFlyResetBtn" type="button">↺ Reset Flight Speed</button><span id="dragonFlyNow" style="font-size:12px;color:#aebadd;margin-left:8px"></span></div>
+<div id="dragonFlyWrap" style="display:none;margin-top:10px;border:1px solid rgba(140,180,255,.5);background:rgba(90,140,255,.06);border-radius:8px;padding:10px 12px"><div style="font-size:12.5px;color:#cfe1ff;font-weight:700">Owner — Flight Speed</div><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 8px">Reset every dragon's FLIGHT TRAINING back to level 0 — base flight speed — so you can re-test the Dragon Breeder's flight training from scratch, or max every dragon's flight training out at level 3 in one press. Saves to your account.</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="gold-btn" id="dragonFlyResetBtn" type="button">↺ Reset Flight Speed</button><button class="gold-btn" id="dragonFlyMaxBtn" type="button">⬆ Max Flight Speed</button></div><span id="dragonFlyNow" style="font-size:12px;color:#aebadd;display:block;margin-top:6px"></span></div>
 <div id="weaponReacquireWrap" style="display:none;margin-top:10px;border:1px solid rgba(183,138,255,.5);background:rgba(138,43,224,.07);border-radius:8px;padding:10px 12px"><div style="font-size:12.5px;color:#d9bfff;font-weight:700">Owner — Reacquire Boss Weapons</div><div style="font-size:11.5px;color:#aebadd;line-height:1.45;margin:4px 0 8px">Get back the boss-drop weapons you're missing: for every weapon that drops from the Shadow Void Colossus (Shadow Sword, Shadow Bow, Shadow Staff), if you currently have 0 of it you are granted 1 copy. Weapons you already own are untouched. Saves to your account.</div><button class="gold-btn" id="weaponReacquireBtn" type="button">🗡️ Reacquire Boss Weapons</button><span id="weaponReacquireNow" style="font-size:12px;color:#aebadd;margin-left:8px"></span></div>
 <div id="kbWrap" style="margin-top:18px"><h3>Keybinds — desktop</h3><div style="font-size:12px;color:#aebadd;line-height:1.55">Click a key, then press the new one. Binding a key another action uses swaps the two. Your keybinds save to your account. Movement (WASD) and Options (Escape) are fixed.</div><div id="kbList" style="margin-top:6px"></div><div style="display:flex;margin-top:10px"><button class="gold-btn" id="kbResetBtn" type="button">Reset Keybinds to Defaults</button></div></div>
 <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="gold-btn" id="lookResetBtn" type="button">Reset to 150%</button><button class="gold-btn" data-close type="button" style="flex:1">Done</button></div>
@@ -3761,7 +3770,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         var h = surfaceH(x, z);
         if (Math.hypot(x - 78, z + 150) < 35 && h > -0.04) h = -0.04;        // goblin camp apron
         var denD3 = Math.hypot(x + 118, z + 128);
-        if (denD3 < 46){ var denG3 = sstep(6, 16, Math.abs(z + 80)); if (denG3 > 0 && h > -0.04) h = h + (-0.04 - h) * denG3; }   // wolves' den apron — WEST HALLWAY GUARD: mirrors valeNodeH's feathered press (never in the hallway band, full by |z + 80| 16), so props plant on the same bank the sheet shows — see valeNodeH
+        if (denD3 < 46){ var denG3 = sstep(6, 16, Math.abs(z + 80)) * (1 - sstep(28, 46, denD3)); if (denG3 > 0 && h > -0.04) h = h + (-0.04 - h) * denG3; }   // wolves' den apron — WEST HALLWAY GUARD: mirrors valeNodeH's feathered press (never in the hallway band, full by |z + 80| 16), so props plant on the same bank the sheet shows — see valeNodeH
         if (Math.abs(x) < 2.9 && z > -94 && z < -38 && h > -0.02) h = -0.02; // stone road
         return h;
       }
@@ -3864,7 +3873,28 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
            or shape changes: groundH itself is untouched, and the
            walked height mirrors the sheet as before. */
         var tuck = 1.10 * Math.max(sstep(48, 56, Math.abs(wx)), sstep(-160, -146, wz), 1 - sstep(-452, -438, wz));
-        var h = groundH(wx, wz) + 0.75 - tuck - 0.01;   // node height: the +0.75 body lift, minus the deepened edge tuck, minus the corridor sheet mesh's own -0.01 world offset
+        /* PLAZA SEAL (Jonathan's order — the ground on the PLAZA
+           side of the Worldroot entrance changed when the valley
+           loaded): the same seal the snow entrance and Quantum
+           City carry — on the plaza side of the entrance arch
+           (z = -208) this sheet no longer rides +0.75 OVER the
+           Vale sheet at all. It dives 1.40 UNDER its old ride (to
+           −0.66 against groundH) across the whole plaza-facing
+           stretch (full depth south of z = -188), so the Vale
+           sheet — drawn at all times, loaded or not — stays the
+           one visible surface there and the Worldroot's load
+           changes NOTHING beyond the archway. The sheet climbs
+           back through the arch band (-212 → -188, the snow
+           seal's 146 → 170 mirrored) and resumes its exact old
+           ride inside the valley, where its anti-banding job is.
+           walkerH already takes the higher of this sheet and the
+           Vale sheet on the Vale side of the pass, so feet follow
+           the Vale sheet on the plaza side exactly as they did
+           before the zone ever loaded. No terrain height moves:
+           groundH is untouched, and north of the arch band every
+           height is byte-for-byte the old sheet. */
+        var entDive = 1.40 * sstep(-212, -188, wz);
+        var h = groundH(wx, wz) + 0.75 - tuck - entDive - 0.01;   // node height: the +0.75 body lift, minus the deepened edge tuck, minus the PLAZA SEAL dive on the plaza side of the entrance arch, minus the corridor sheet mesh's own -0.01 world offset
         /* ROOTFALL VILLAGE CUTOUT: the village green (-52,-412 —
            WORLDROOT_VILLAGE, inlined as it is defined further
            down) overlaps this sheet's south-western corner, and
@@ -4127,7 +4157,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         if (Math.abs(wx) < 2.9 && wz > -94 && wz < -38) vh = Math.min(vh, -0.02);                // stone road
         if (Math.hypot(wx - 78, wz + 150) < 35) vh = Math.min(vh, -0.04);                        // goblin camp apron
         var denD = Math.hypot(wx + 118, wz + 128);
-        if (denD < 46){ var denG = sstep(6, 16, Math.abs(wz + 80)); if (denG > 0){ var denP = Math.min(vh, -0.04); vh = vh + (denP - vh) * denG; } }   // wolves' den apron — WEST HALLWAY GUARD (Jonathan's fix — the grass streaks across the Quantum City path): the apron's r46 disc reaches z ≈ -82 at the hallway, so its hard min() carved a ~1.9-deep trench across the path's SOUTH EDGE (x ≈ -128..-108) — the sheet cliffed down there while the path floor ran on at full height, and the dirt ribbon, draped over both, ramped down into the trench so the green path floor poked up through it in streaks the moment the city (and its ribbon) loaded. The press now feathers OUT across |z + 80| 6 → 16 and never touches the hallway band at all: the path's south edge keeps the corridor's own ground, the den's flat heart (z ≤ -96) is pressed exactly as before, and between them the apron meets the hallway as a smooth bank instead of a cliff. buildValeTerrain's bake and every mirror of this press (walkerH's fallback, propH) carry the identical guard
+        if (denD < 46){ var denG = sstep(6, 16, Math.abs(wz + 80)) * (1 - sstep(28, 46, denD)); if (denG > 0){ var denP = Math.min(vh, -0.04); vh = vh + (denP - vh) * denG; } }   // wolves' den apron — WEST HALLWAY GUARD (Jonathan's fix — the grass streaks across the Quantum City path): the apron's r46 disc reaches z ≈ -82 at the hallway, so its hard min() carved a ~1.9-deep trench across the path's SOUTH EDGE (x ≈ -128..-108) — the sheet cliffed down there while the path floor ran on at full height, and the dirt ribbon, draped over both, ramped down into the trench so the green path floor poked up through it in streaks the moment the city (and its ribbon) loaded. The press now feathers OUT across |z + 80| 6 → 16 and never touches the hallway band at all: the path's south edge keeps the corridor's own ground, the den's flat heart (z ≤ -96) is pressed exactly as before, and between them the apron meets the hallway as a smooth bank instead of a cliff. buildValeTerrain's bake and every mirror of this press (walkerH's fallback, propH) carry the identical guard — SMOOTH DEN MOUNTAIN (Jonathan's order — the spiky ends on the mountain behind the den): the press ALSO feathers out radially now (× (1 − sstep(28, 46, denD)), identical in the bake and every mirror). It used to hold FULL strength right up to its r46 edge and then stop dead, so on the den's south and west sides — where the rim stands 13–30 high just outside the disc — the sheet jumped from the flat clearing to the full mountainside inside a single facet ring: a stepped cliff of flat slabs with sharp, spiky ends, the very slope the floating hallway rock hung over. Inside r28 the clearing is pressed exactly as before (the chamber disc is r28); across r28 → 46 the press eases out and the sheet banks up the rim as one continuous smooth slope, meeting the untouched mountainside at the disc's old edge with no step anywhere
         return vh - 0.03;   // the terrain mesh's own -0.03 world offset
       }
       function valeSheetH(x, z){
@@ -4208,7 +4238,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           if (Math.abs(x) < 2.9 && z > -94 && z < -38) h = Math.min(h, -0.02);                // stone road press
           if (Math.hypot(x - 78, z + 150) < 35) h = Math.min(h, -0.04);                       // goblin camp apron press
           var denD2 = Math.hypot(x + 118, z + 128);
-          if (denD2 < 46){ var denG2 = sstep(6, 16, Math.abs(z + 80)); if (denG2 > 0){ var denP2 = Math.min(h, -0.04); h = h + (denP2 - h) * denG2; } }   // wolves' den apron press — WEST HALLWAY GUARD: mirrors valeNodeH's feathered press exactly (the press never bites the hallway band |z + 80| < 6, full strength by 16) — see valeNodeH
+          if (denD2 < 46){ var denG2 = sstep(6, 16, Math.abs(z + 80)) * (1 - sstep(28, 46, denD2)); if (denG2 > 0){ var denP2 = Math.min(h, -0.04); h = h + (denP2 - h) * denG2; } }   // wolves' den apron press — WEST HALLWAY GUARD: mirrors valeNodeH's feathered press exactly (the press never bites the hallway band |z + 80| < 6, full strength by 16) — see valeNodeH
           h -= 0.03;   // the terrain sheet's own world offset (terrain.position.y)
         }
         if (f && f.y > h) h = f.y;   // FLATS RIDE THE SHEET (Jonathan's sink fix): a flat surface now wins only where it stands ABOVE the visible sheet. It used to win outright across its whole disc, but a ground flat's disc is wider than the flattened core of the ground beneath it (the groundH flat spots feather out from 45% of their radius), so around a flat's rim the sheet bulges up through the flat's claimed height — over a full unit at the village green's rim, which is where he sank. Feet now ride whichever is higher: the flat across its floor, the sheet over its bulging rim. Built floors (the plaza disc, daises, terraces) stand above their sheets by construction and are untouched
@@ -4571,7 +4601,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           if (Math.abs(vx) < 2.9 && vz > -94 && vz < -38) vh = Math.min(vh, -0.02);                // stone road
           if (Math.hypot(vx - 78, vz + 150) < 35) vh = Math.min(vh, -0.04);                        // goblin camp (incl. the feathered dirt skirt)
           var denD4 = Math.hypot(vx + 118, vz + 128);
-          if (denD4 < 46){ var denG4 = sstep(6, 16, Math.abs(vz + 80)); if (denG4 > 0){ var denP4 = Math.min(vh, -0.04); vh = vh + (denP4 - vh) * denG4; } }   // wolves' den — MOVED far west (incl. its bigger mountain foot + corridor) — WEST HALLWAY GUARD: the press feathers out across |z + 80| 6 → 16 and never bites the hallway band, so no trench is carved across the city path's south edge (valeNodeH mirrors this exactly, as it must)
+          if (denD4 < 46){ var denG4 = sstep(6, 16, Math.abs(vz + 80)) * (1 - sstep(28, 46, denD4)); if (denG4 > 0){ var denP4 = Math.min(vh, -0.04); vh = vh + (denP4 - vh) * denG4; } }   // wolves' den — MOVED far west (incl. its bigger mountain foot + corridor) — WEST HALLWAY GUARD: the press feathers out across |z + 80| 6 → 16 and never bites the hallway band, so no trench is carved across the city path's south edge (valeNodeH mirrors this exactly, as it must)
           /* (the cave presses that used to follow are gone with the cave — the sheet here is the plain restored mountain) */
           tpos.setY(vi, vh);
         }
@@ -9471,52 +9501,16 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           var corSheet = M(worldrootGroup, geo, corSheetMat, 0, -0.01, 0);
           corSheet.castShadow = false; corSheet.receiveShadow = true;
         })();
-        // ---- HALLWAY DRESSING — THE NORTH PATH (Jonathan's order,
-        // refined): the corridor up to the Worldroot gets the same
-        // archway-style detail, in the terrain it belongs to — this
-        // is ancient forest country under the great tree, so the
-        // path is dressed with EXPOSED ROOTS crawling out of the
-        // wall bases, mossy boulders and fern tufts on the
-        // shoulders. NO TREES (Jonathan's order): the young
-        // saplings that used to line this hallway are gone entirely.
-        // Everything stands at the path's sides (|x| ≥ 6.2, the
-        // walking track stays clear), seats on the fine corridor
-        // sheet itself (corridorSheetH), and uses this pass's OWN
-        // seeded sampler, so no existing scatter anywhere moves. ----
-        (function(){
-          var hs = 7331; function hr(){ hs = (hs * 1664525 + 1013904223) >>> 0; return hs / 4294967296; } function hrr(a, b){ return a + hr() * (b - a); }
-          var rootM2 = new THREE.MeshStandardMaterial({ color:0x33261a, roughness:1, map:woodTex(2, 1) });
-          var rockM3 = new THREE.MeshLambertMaterial({ color:0x4d5468 });
-          var mossM3 = new THREE.MeshLambertMaterial({ color:0x44582f });
-          var fernM = new THREE.MeshLambertMaterial({ color:0x2e6b34 });
-          function edgeOffN(side, want, minOff, z){   // GROUND RULE (Jonathan's order — no trees or rocks on the walls): the same audit as the south pass, walked on the corridor sheet itself (the visible ground up this path): the rolled offset steps INWARD until the ground under the piece is within 0.9 of the path floor at that z, so every root, boulder and fern stands ON THE GROUND at the path's edge. No RNG is consumed, so the scatter pattern is unchanged — pieces only move downhill
-            var off = want, fl = corridorSheetH(0, z);
-            while (off > minOff && corridorSheetH(side * off, z) - fl > 0.9) off -= 0.5;
-            return side * off;
-          }
-          for (var rz2 = -168; rz2 >= -428; rz2 -= hrr(9, 14)){
-            [-1, 1].forEach(function(side){
-              if (hr() < 0.3) return;
-              var rx2 = edgeOffN(side, hrr(7.2, 11.5), 6.8, rz2), rlen = hrr(2.6, 4.6), rrad = hrr(0.26, 0.44);
-              var rt = cyl(worldrootGroup, rootM2, rrad * 0.55, rrad, rlen, rx2 + side * rlen * 0.32, corridorSheetH(rx2, rz2) + rrad * 0.35, rz2 + hrr(-1.5, 1.5), 7);
-              rt.rotation.z = Math.PI / 2 + hrr(-0.16, 0.16); rt.rotation.y = hrr(-0.5, 0.5); rt.castShadow = false;   // a root shouldering out of the wall base and diving back into the path's edge
-            });
-          }
-          for (var bz2 = -160; bz2 >= -432; bz2 -= hrr(8, 13)){
-            [-1, 1].forEach(function(side){
-              if (hr() < 0.32) return;
-              var bx2 = edgeOffN(side, hrr(6.4, 13), 6.2, bz2), bs2 = hrr(0.5, 1.15);
-              var bk2 = M(worldrootGroup, new THREE.DodecahedronGeometry(bs2), hr() < 0.55 ? mossM3 : rockM3, bx2, corridorSheetH(bx2, bz2) + bs2 * 0.3, bz2 + hrr(-2, 2));
-              bk2.rotation.set(hr() * 2, hr() * 2, hr() * 2); bk2.castShadow = false;
-              colliders.push({ x:bx2, z:bz2, r:bs2 * 0.75 });
-            });
-          }
-          for (var fz2 = -158; fz2 >= -434; fz2 -= hrr(5, 9)){
-            var fx2 = edgeOffN(hr() < 0.5 ? -1 : 1, hrr(5.5, 10.5), 5.3, fz2);
-            var nfr = 2 + Math.floor(hr() * 3);
-            for (var fr = 0; fr < nfr; fr++){ var fh2 = hrr(0.4, 0.75); cone(worldrootGroup, fernM, 0.17, fh2, fx2 + hrr(-0.7, 0.7), corridorSheetH(fx2, fz2) + fh2 / 2 - 0.03, fz2 + hrr(-0.7, 0.7), 5).castShadow = false; }   // fern tufts in little clusters at the track's edge
-          }
-        })();
+        // ---- HALLWAY DRESSING — REMOVED ENTIRELY (Jonathan's
+        // order): the twigs, logs, rocks and bushes that lined
+        // both edges of the hallway up to the Worldroot — exposed
+        // roots crawling from the wall bases, mossy boulders and
+        // fern tufts along the shoulders, the whole run of the
+        // pass from the church to the bowl's mouth — are GONE.
+        // The hallway's edges are CLEAR: nothing is placed along
+        // them, and the boulders' colliders go with them. The
+        // corridor sheet itself, the two arches and everything in
+        // the valley beyond are untouched. ----
         // ---- the valley's own terrain sheet: plaza grass, the
         // north-pass dirt, and the east's slow slide into decay ----
         (function(){
@@ -10969,8 +10963,26 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
                melt and the Club forecourt override below are
                untouched: at the mouth the seam gate still melts
                the frontage to grass exactly as before. Colour
-               only — no height moves. */
-            var bowlU = (1 - sstep(170, 202, dC)) * (1 - sstep(0.8, 5.5, wh));
+               only — no height moves.
+               ROAD TILES STOP AT THE BUILDINGS (Jonathan's order —
+               the grey street squares were still drawn out past the
+               last buildings, running on to dC 202, past the bowl's
+               rim, where they smeared up against the mountains
+               round the city and blended into their edges): the
+               bowl melt now holds full only to dC 156 — just past
+               the furthest tower corner in the bowl (~152; the
+               building APRONS below still give every building its
+               own full pad, applied after this blend as always) —
+               and reaches ZERO at dC 180, the edge of the flat
+               pocket's dead-flat core. Past the buildings the grey
+               simply stops: no street square, and not even the
+               flat grey wash the ghost-grid fade leaves at part
+               strength, ever reaches the pocket's feather (180 →
+               196) or the rim climb beyond it, so the city ground
+               can never touch or blend against the mountains. The
+               hallway blend and the seam melt are untouched, as
+               before. Colour only — no height moves. */
+            var bowlU = (1 - sstep(156, 180, dC)) * (1 - sstep(0.8, 5.5, wh));
             var hallU = (1 - sstep(105, 252, lx)) * sstep(-160, -30, lx);
             var urban = Math.max(bowlU, hallU * bandW);
             urban = urban * urban * (3 - 2 * urban);
@@ -11150,10 +11162,26 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
           for (var hi2 = 0; hi2 < 18; hi2++){
             var hx2 = -106 - crnd() * 92, hside = crnd() < 0.5 ? -1 : 1, hz2 = CZ + hside * (11.5 + crnd() * 17);
             var hgy = groundH(hx2, hz2);
-            if (crnd() < 0.45){
-              var rk = ball(cityGroup, rockM, hx2, hgy + 0.1, hz2, 0.7 + crnd() * 1.1, 1, 0.72, 1); rk.castShadow = false;
+            var isRock2 = crnd() < 0.45, roll2 = crnd();   // both rolls are ALWAYS taken, in the same order as before — a piece skipped by the den guard below consumes the identical stream, so every piece that IS planted (and the tower scatter downstream of this loop) lands exactly where it always did
+            /* NOTHING ON THE DEN'S MOUNTAIN (Jonathan's order — the
+               FLOATING ROCK behind the Wolves' Den): this scatter's
+               south row runs along the rim shoulder BEHIND the den,
+               and its pieces are planted at the ANALYTIC groundH —
+               up the rim's climb — while the visible ground there is
+               the Vale sheet, pressed flat across the den apron (the
+               city sheet is sealed beneath it), so the rock rolled at
+               (-155, -102) hung ~6.6 units in the air over the slope
+               the moment the city loaded, and two more rocks sat
+               inside the den's own grounds. No hallway piece is
+               planted within 52 of the den's heart any more: the
+               den's mountain and its grounds stay exactly as the
+               Vale built them, and loading Quantum City puts nothing
+               on them. */
+            if (Math.hypot(hx2 - WOLF_DEN.x, hz2 - WOLF_DEN.z) < 52) continue;
+            if (isRock2){
+              var rk = ball(cityGroup, rockM, hx2, hgy + 0.1, hz2, 0.7 + roll2 * 1.1, 1, 0.72, 1); rk.castShadow = false;
             } else {
-              var ph = 2.6 + crnd() * 1.6;
+              var ph = 2.6 + roll2 * 1.6;
               cyl(cityGroup, trunkM2, 0.09, 0.13, ph * 0.36, hx2, hgy + ph * 0.18, hz2, 6).castShadow = false;
               cone(cityGroup, pineM, ph * 0.30, ph * 0.78, hx2, hgy + ph * 0.55, hz2, 8).castShadow = false;
               cone(cityGroup, pineM, ph * 0.21, ph * 0.6, hx2, hgy + ph * 0.82, hz2, 8).castShadow = false;
@@ -11327,6 +11355,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             towerTexture('#23242c', '#4d5a74', '#ffca7a'),   // dark slab
             towerTexture('#565a63', '#93a5ba', '#ffe1a0')    // pale concrete
           ];
+          var towerBases = ['#2b3a4a', '#23242c', '#565a63'];   // each facade's plain base colour, same order as towerTexs — the windowless base band (below) wears it
           var roofBase = new THREE.MeshStandardMaterial({ color:0x1c1e24, roughness:0.95 });
           var doorM = new THREE.MeshStandardMaterial({ color:0x14161d, roughness:0.55, metalness:0.35 });
           var doorFrameM = new THREE.MeshStandardMaterial({ color:0x3c4048, roughness:0.6, metalness:0.3 });
@@ -11368,11 +11397,26 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             });
             if (tTop - tBase > 6) continue;
             tgy = tBase;
-            var ttex = towerTexs[Math.floor(crnd() * 3) % 3].clone(); ttex.needsUpdate = true;
-            ttex.repeat.set(Math.max(1, Math.round(tw / 10)), Math.max(1, Math.round(th / 16)));
+            var tIdx = Math.floor(crnd() * 3) % 3;
+            var ttex = towerTexs[tIdx].clone(); ttex.needsUpdate = true;
+            var repY = Math.max(1, Math.round(th / 16));
+            ttex.repeat.set(Math.max(1, Math.round(tw / 10)), repY);
             var tfac = new THREE.MeshStandardMaterial({ map:ttex, roughness:0.85, emissive:0x555555, emissiveMap:ttex });
             var troof = roofBase.clone();
             var tower = CB(cityGroup, tw, th, td, tfac, wx2, tgy + th / 2 - 0.3, wz2);
+            /* BOTTOM TWO WINDOW ROWS REMOVED (Jonathan's order): a
+               windowless band in the facade's own base colour wraps
+               the tower's foot, exactly two window rows tall. The
+               facade texture repeats repY times up the tower's
+               height with 10 rows per repeat, so one row stands
+               th / repY / 10 tall and the band is twice that, seated
+               on the tower box's own bottom (tgy - 0.3) so it covers
+               precisely the bottom two rows — every row above them
+               stays. The street door stands proud of the band, so
+               it stays fully visible. */
+            var bandH = th / repY / 5;
+            var bandM = new THREE.MeshStandardMaterial({ color:towerBases[tIdx], roughness:0.85, emissive:towerBases[tIdx], emissiveIntensity:0.33 });
+            CB(cityGroup, tw + 0.08, bandH, td + 0.08, bandM, wx2, tgy - 0.3 + bandH / 2, wz2);
             CB(cityGroup, tw + 0.7, 0.35, td + 0.7, troof, wx2, tgy + th - 0.12, wz2);   // the roof slab
             /* A DOOR ON EVERY BUILDING (Jonathan's order): a framed
                door the size of a normal avatar (1.24 wide, 2.3 tall)
@@ -11394,7 +11438,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             }
             colliders.push({ x:wx2, z:wz2, hx:tw / 2, hz:td / 2 });   // SOLID: the same colliders that stop the player stop enemies and arrows
             CITY_TOWERS.push({ x:wx2, z:wz2, hx:tw / 2, hz:td / 2, top:tgy + th - 0.3 });   // SOLID TO FLIGHT: a dragon cannot fly into a tower's side below its roof (see the flight block in updatePlay)
-            registerShellFade([tfac, troof], { x:wx2, z:wz2, hx:tw / 2, hz:td / 2 });   // the BUILDING RULE: a tower between the camera and QI fades like every other building
+            registerShellFade([tfac, troof, bandM], { x:wx2, z:wz2, hx:tw / 2, hz:td / 2 });   // the BUILDING RULE: a tower between the camera and QI fades like every other building
           }
           // street lamps down the main street and round the plaza
           var lampM = new THREE.MeshStandardMaterial({ color:0x22242c, roughness:0.7, metalness:0.4 });
@@ -11449,10 +11493,18 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
               cg2.fillRect(rx4 * 51.2 + 8.6, ry4 * 51.2 + 9.6, 34, 32);
             }
             var ttex2 = new THREE.CanvasTexture(cc2); ttex2.encoding = THREE.sRGBEncoding; ttex2.wrapS = ttex2.wrapT = THREE.RepeatWrapping;
-            ttex2.repeat.set(Math.max(1, Math.round(tw2 / 10)), Math.max(1, Math.round(th2 / 16)));
+            var repY2 = Math.max(1, Math.round(th2 / 16));
+            ttex2.repeat.set(Math.max(1, Math.round(tw2 / 10)), repY2);
             var tfac2 = new THREE.MeshStandardMaterial({ map:ttex2, roughness:0.85, emissive:0x555555, emissiveMap:ttex2 });
             var troof2 = new THREE.MeshStandardMaterial({ color:0x1c1e24, roughness:0.95 });
             CB(cityGroup, tw2, th2, td2, tfac2, dx, tgy2 + th2 / 2 - 0.3, dz);   // the tower body, centred inside its grey square
+            /* BOTTOM TWO WINDOW ROWS REMOVED (Jonathan's order): the
+               same windowless base band as the city's other towers —
+               two window rows tall (th2 / repY2 / 5) in this tower's
+               own base colour, seated on the tower box's bottom */
+            var bandH2 = th2 / repY2 / 5;
+            var bandM2 = new THREE.MeshStandardMaterial({ color:spec.base, roughness:0.85, emissive:spec.base, emissiveIntensity:0.33 });
+            CB(cityGroup, tw2 + 0.08, bandH2, td2 + 0.08, bandM2, dx, tgy2 - 0.3 + bandH2 / 2, dz);
             CB(cityGroup, tw2 + 0.7, 0.35, td2 + 0.7, troof2, dx, tgy2 + th2 - 0.12, dz);   // the roof slab
             var dgY2 = groundH(dx, dz + td2 / 2 + 0.6);
             CB(cityGroup, 1.5, 2.5, 0.14, doorFrameM2, dx, dgY2 + 1.22, dz + td2 / 2 + 0.03);
@@ -11460,7 +11512,7 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
             ball(cityGroup, doorKnobM2, dx + 0.42, dgY2 + 1.05, dz + td2 / 2 + 0.15, 0.05, 1, 1, 1).castShadow = false;
             colliders.push({ x:dx, z:dz, hx:tw2 / 2, hz:td2 / 2 });   // SOLID like every tower
             CITY_TOWERS.push({ x:dx, z:dz, hx:tw2 / 2, hz:td2 / 2, top:tgy2 + th2 - 0.3 });   // SOLID TO FLIGHT like every tower
-            registerShellFade([tfac2, troof2], { x:dx, z:dz, hx:tw2 / 2, hz:td2 / 2 });   // the BUILDING RULE, like every tower
+            registerShellFade([tfac2, troof2, bandM2], { x:dx, z:dz, hx:tw2 / 2, hz:td2 / 2 });   // the BUILDING RULE, like every tower
           });
         })();
         // ---- THE ARCADE + THE CLUB move in (their shells were built at load by buildArcade / buildClub) ----
@@ -23320,6 +23372,20 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         showBanner(n ? '🐉 Flight speed reset — all dragons back to base speed' : '🐉 No flight training to reset right now', 2400);
         if (n) sfxTone(440, 660, 0.15, 'triangle', 0.05);
       }
+      /* OWNER — MAX FLIGHT SPEED (Jonathan's order): the twin of
+         the reset above — every dragon he owns gets its
+         flight-training level set straight to DRAGON_FLY_MAX
+         (level 3, the +60% tier). Owner account only; the
+         function re-checks the gate like every owner tool. */
+      function dragonMaxFlightSpeed(){
+        if (typeof isOwnerUser === 'function' && !isOwnerUser()) return;
+        var n = 0;
+        DRAGON_DEFS.forEach(function(df){ var D = dragonData[df.id]; if (D && D.o && D.h && (D.f || 0) < DRAGON_FLY_MAX){ D.f = DRAGON_FLY_MAX; n++; } });
+        if (n) saveDragons();
+        var fn = document.getElementById('dragonFlyNow'); if (fn) fn.textContent = n ? n + ' dragon' + (n === 1 ? '' : 's') + ' at max flight speed (level ' + DRAGON_FLY_MAX + ').' : 'Every dragon is already at max flight speed.';
+        showBanner(n ? '🐉 Max flight speed — all dragons flight-trained to level ' + DRAGON_FLY_MAX : '🐉 Every dragon is already at max flight speed', 2400);
+        if (n) sfxTone(660, 990, 0.15, 'triangle', 0.05);
+      }
       /* OWNER — REACQUIRE BOSS WEAPONS (Jonathan's order): the
          three shadow weapons are the game's boss drops (the
          Shadow Void Colossus's chest). If his account currently
@@ -25936,6 +26002,8 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
       if (dragonEggBtnEl) dragonEggBtnEl.addEventListener('click', function(){ if (typeof dragonBackToEggs === 'function') dragonBackToEggs(); });   // OWNER DRAGONS-INTO-EGGS (Jonathan's order): reverts his hatched dragons to eggs so he can re-test hatching — the function itself re-checks the owner gate
       var dragonFlyResetBtnEl = document.getElementById('dragonFlyResetBtn');
       if (dragonFlyResetBtnEl) dragonFlyResetBtnEl.addEventListener('click', function(){ if (typeof dragonResetFlightSpeed === 'function') dragonResetFlightSpeed(); });   // OWNER RESET FLIGHT SPEED (Jonathan's order): every dragon's flight training back to level 0 — the function itself re-checks the owner gate
+      var dragonFlyMaxBtnEl = document.getElementById('dragonFlyMaxBtn');
+      if (dragonFlyMaxBtnEl) dragonFlyMaxBtnEl.addEventListener('click', function(){ if (typeof dragonMaxFlightSpeed === 'function') dragonMaxFlightSpeed(); });   // OWNER MAX FLIGHT SPEED (Jonathan's order): the button beside Reset Flight Speed — every dragon's flight training straight to the max level — the function itself re-checks the owner gate
       var weaponReacquireBtnEl = document.getElementById('weaponReacquireBtn');
       if (weaponReacquireBtnEl) weaponReacquireBtnEl.addEventListener('click', function(){ if (typeof ownerReacquireBossWeapons === 'function') ownerReacquireBossWeapons(); });   // OWNER REACQUIRE BOSS WEAPONS (Jonathan's order): grants 1 copy of each boss-drop shadow weapon his account currently has 0 of — the function itself re-checks the owner gate
       var partyMenuBtnEl = document.getElementById('partyMenuBtn');
