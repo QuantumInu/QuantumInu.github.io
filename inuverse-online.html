@@ -623,6 +623,7 @@ body.inworld #questTracker{top:calc(max(12px, env(safe-area-inset-top)) + 130px)
 /* INVENTORY LAYOUT (Jonathan's order): the sheet is a fixed column — header, the 3 equipped slots and the Item Storage button NEVER scroll; only the items list under them scrolls, inside #invScroll */
 #invModal .sheet{display:flex;flex-direction:column;overflow:hidden;width:min(520px,94vw);height:min(680px,92dvh);flex:none}   /* FIXED BOX (Jonathan's order): the inventory sheet is ONE fixed size — same width and height on every slot, tab and view; it NEVER grows or shrinks as you tap slots or switch between the item list, Item Storage and Unique Items; only the list inside (#invScroll) scrolls */
 #invStorageBtn,#invUniqueBtn{width:100%;margin-top:10px;padding:12px;flex:0 0 auto}
+#invStorageBtn.sel,#invUniqueBtn.sel{border-color:#ffd400;box-shadow:0 0 0 2px #ffd400}   /* OPEN VIEW (Jonathan's order): while Item Storage or Unique Items is the open view, ITS button carries the same YELLOW border as a selected slot — and no slot of the six carries it then (renderInventory only marks a slot 'sel' in the items view). Going Back returns to the items view, the button loses the ring, and the last selected slot gets its yellow border again, because invSelSlot is never changed by switching views. The ring is an outer box-shadow, so the button's size never changes */
 #invScroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 6px 8px 4px}   /* inner padding all round, so a selected card's border/ring is never shaved by the panel edge or the scroll area */
 /* ITEM STORAGE (Jonathan's order): collected items live in a grid of SQUARE boxes — one box per item, filled in as you collect; empty boxes wait empty */
 .storage-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -632,7 +633,8 @@ button.storage-box{cursor:pointer;width:100%}
 .storage-box canvas{width:50px;height:50px}
 .storage-box .st-name{font-size:10.5px;font-weight:800;line-height:1.25;text-align:center;overflow-wrap:anywhere}
 .storage-box .st-eq{position:absolute;top:5px;right:6px;font-size:8.5px;font-weight:800;letter-spacing:.06em;color:#5df2a6}
-.storage-box.eq{border-color:#f5b942;box-shadow:0 0 0 1px #f5b942 inset}
+.storage-box.eq{border-color:#5df2a6;box-shadow:0 0 0 1px #5df2a6 inset}   /* EQUIPPED = GREEN (Jonathan's order): an equipped / worn / out item's box carries a GREEN border in the exact green of the EQUIPPED text label (#5df2a6, see .inv-eq-tag / .st-eq above) — never yellow; yellow (#ffd400) means currently selected / open only */
+.inv-row.eq{border-color:#5df2a6;box-shadow:0 0 0 1px #5df2a6}   /* EQUIPPED = GREEN (Jonathan's order): the same green border on the equipped item's row in the slot item list — the exact #5df2a6 of its EQUIPPED text. renderInvList / invRow put 'eq' only on the row that is actually equipped / worn */
 .storage-box .inv-count{position:absolute;bottom:5px;right:6px;margin-left:0}
 .loot-row{display:flex;align-items:center;gap:12px;background:rgba(42,20,64,.55);border:1px solid rgba(157,77,255,.55);border-radius:10px;padding:10px 12px;margin-top:8px}
 .loot-row canvas{width:56px;height:56px;flex:0 0 auto}
@@ -719,6 +721,25 @@ button.storage-box{cursor:pointer;width:100%}
   padding:8px 14px;cursor:pointer;
 }
 .qlog-navbtn:active{transform:translateY(1px)}
+/* QUEST DETAIL (Jonathan's order): each quest row's Detail button, and the overview the log swaps to when it is pressed — the overview replaces the list inside the same quest log window, and its ← Back button returns to the list */
+.qlog-detail-btn{
+  font-family:Manrope,sans-serif;font-size:12px;font-weight:800;color:#f5d78a;white-space:nowrap;
+  background:linear-gradient(180deg,#2b3a75,#1a2450);border:1px solid #c9a86a;border-radius:7px;
+  padding:5px 12px;cursor:pointer;
+}
+.qlog-detail-btn:active{transform:translateY(1px)}
+.qlog-detail{
+  display:flex;flex-direction:column;gap:9px;align-items:flex-start;
+  border:1px solid #c9a86a;border-radius:9px;padding:12px 14px;
+  background:linear-gradient(180deg,rgba(26,22,10,.55),rgba(8,10,24,.88));
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.65);
+  font-family:Manrope,sans-serif;
+}
+.qlog-detail-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qlog-detail .qlog-name{font-size:17px}
+.qlog-detail .qlog-rew{margin-left:0}
+.qlog-giver{font-size:12.5px;color:#aebadd}
+.qlog-overview{font-size:13.5px;line-height:1.65;color:#e8dcc0;margin:0}
 .qd-box{border:1px solid rgba(201,168,106,.45);border-radius:8px;background:rgba(0,0,0,.3);padding:10px 12px}
 .qd-rewards{display:flex;gap:10px;flex-wrap:wrap}
 .qd-reward{width:96px;aspect-ratio:1/1;border:1px solid rgba(201,168,106,.55);border-radius:10px;background:rgba(13,19,48,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:6px;font-family:Manrope,sans-serif;color:#eef2ff}
@@ -766,6 +787,46 @@ button.storage-box{cursor:pointer;width:100%}
 .tbtn2.pressed{transform:scale(.93)}   /* same squash on the raw-touchstart press path, which claims the touch before :active can engage */
 #btnJump{right:0;bottom:0;width:80px;height:80px;font-size:14px;background:linear-gradient(180deg,#7a1f1f,#4a0f0f);border-color:#c9a86a}
 #btnJump.airborne{opacity:.45;filter:grayscale(.85)}   /* IN THE AIR (Jonathan's order): while the dragon is flying / gliding, Jump is GRAYED OUT — it does nothing up there (Fly Up / Fly Down on Sprint / Use are the vertical controls) */
+#btnFly.off{opacity:.45;filter:grayscale(.85)}   /* TAKE OFF GREYED UNTIL MOUNTED (Jonathan's order): the mobile Take Off button wears the same grey as Jump's airborne grey until you are ON the dragon — mounted it goes live, and in the air it reads Land */
+#btnMount.off{opacity:.45;filter:grayscale(.85)}   /* DISMOUNT GREYED IN THE AIR (Jonathan's order): while the dragon is in the air the mobile Mount button reads Dismount — it wears the same grey and is disabled by the sync, matching the landed-only dismount rule dragonToggleMount already enforces */
+/* DRAGON CONTROL BAR (Jonathan's order): while a dragon is out, a row of buttons centred at the bottom of the screen names the ride's keys — R = Put Away first, then T = Mount, Y = Take Off (greyed until mounted; Y = Land in the air), Space = Fly Up, Shift = Fly Down, the whole row centred. DESKTOP ONLY: phones get the same grey rule on their touch Take Off button instead, so the bar never shows on a touch layout. ALIGNED WITH THE DOCK (Jonathan's order): the bar sits low — its bottom edge on the dock's own bottom line (14px + safe area, the #chatDock formula) — so the centred row lines up with the bottom-right menu/dock row. ORIGINAL BUTTON SIZE (Jonathan's correction): the buttons keep the bar's ORIGINAL smaller pill size (38px) — the alignment build briefly grew them to the dock buttons' 44px and he ordered them back; only the bar's POSITION moved down, never the buttons' size */
+#dragonBar{
+  position:fixed;z-index:7;left:50%;transform:translateX(-50%);
+  bottom:calc(14px + max(env(safe-area-inset-bottom, 0px), 0px));
+  display:none;align-items:center;gap:8px;flex-wrap:nowrap;max-width:calc(100vw - 24px);
+}
+#dragonBar.show{display:flex}
+.dbtn{
+  height:38px;padding:0 14px;border-radius:99px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+  background:rgba(10,14,32,.82);border:1px solid rgba(201,168,106,.65);color:#ffe9a8;
+  font:800 12.5px Manrope,sans-serif;box-shadow:0 8px 20px rgba(0,0,0,.45);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none;user-select:none;-webkit-user-select:none;
+}
+/* FIXED BUTTON SIZES AT THE ORIGINAL SIZE (Jonathan's orders): every bar button has its OWN fixed width, sized for its longest label AT THE ORIGINAL 38px pill size (each width = its longest label's text at the bar's own font + the original 14px side padding + borders) — a label change (Y = Take Off ↔ Y = Land, T = Mount ↔ T = Dismount, or a keybind rename from the Options menu) can NEVER grow or shrink a button or shift the row, and the fixed size is the small original one, not the 44px the alignment build briefly used */
+#dbAway{width:112px}
+#dbMount{width:115px}
+#dbFly{width:106px}
+#dbUp{width:122px}
+#dbDown{width:132px}
+/* INTERACTION PROMPTS CLEAR THE DRAGON BAR (Jonathan's order): the
+   centred "Talk … press F" prompt bars sit at the same bottom-centre
+   as the dragon bar, and once the dragon bar moved DOWN to the dock
+   line the two overlapped (his screenshot: the Talk bar half-hidden
+   behind the dragon buttons). On DESKTOP the prompts now ride one
+   dragon-bar height + a gap higher — bottom = the dragon bar's own
+   bottom line (14px + safe area) + its 38px height + a 12px gap —
+   so a prompt and the dragon bar can never touch, dragon out or
+   not. Phones are untouched: their prompts already sit up at the
+   212px line, clear of everything, and the dragon bar never shows
+   there. */
+@media (min-width:901px) and (pointer:fine){
+  #cabPrompt,#npcPrompt,#shopPrompt,#plaguePrompt,#dropPrompt,#pizzaPrompt,#zyPrompt{bottom:calc(64px + max(env(safe-area-inset-bottom, 0px), 0px))}
+}
+.dbtn:active{transform:scale(.95)}
+.dbtn.off{opacity:.42;filter:grayscale(.85);cursor:default}   /* GREYED: the control is not live yet — Take Off before you are mounted */
+@media (max-width:900px),(pointer:coarse){
+  #dragonBar{display:none!important}   /* the bar is the desktop keyboard row — on phones the touch Mount / Take Off buttons already carry these controls */
+}
 /* BUTTON SIZES (Jonathan's order, corrected): JUMP stays the one BIG button (80px) — EVERY button around it is the SAME size as each other, and that size is the TARGET button's: 62px. Sprint and Use used to be 58 / 68; they and the dragon buttons below all match Target exactly */
 #btnUse{right:90px;bottom:4px;width:62px;height:62px}
 #btnUse.ready{border-color:#f5b942;background:rgba(90,64,8,.88);color:#ffe9a8;box-shadow:0 0 18px rgba(245,185,66,.55)}
@@ -1111,7 +1172,7 @@ body.guest-session #menuBar #guestLoginBtn{display:inline-flex}
 }
 *{cursor:var(--qi-cursor)}
 button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(--qi-cursor-hot)}
-.swatch, #panelToggle, .btn, .tbtn, .tbtn2, #cabPlayBtn, #gameClose, #exitPlay, #enterWorldBtn, .char-card, .cs-actions button, .gold-btn, .class-grid button, #menuBurger, #menuBar button, .chip, .inv-slot, .inv-row, button.storage-box, #chatDock button, #coatWheel, #createCoatWheel, #npcTalkBtn, #shopBtn, #plagueTalkBtn, #dropBtn, #pizzaTalkBtn, #zyTalkBtn, .qlog-track, .qlog-navbtn{cursor:var(--qi-cursor-hot)}
+.swatch, #panelToggle, .btn, .tbtn, .tbtn2, #cabPlayBtn, #gameClose, #exitPlay, #enterWorldBtn, .char-card, .cs-actions button, .gold-btn, .class-grid button, #menuBurger, #menuBar button, .chip, .inv-slot, .inv-row, button.storage-box, #chatDock button, #coatWheel, #createCoatWheel, #npcTalkBtn, #shopBtn, #plagueTalkBtn, #dropBtn, #pizzaTalkBtn, #zyTalkBtn, .qlog-track, .qlog-navbtn, .qlog-detail-btn, .dbtn{cursor:var(--qi-cursor-hot)}
 #worldLoader{cursor:var(--qi-cursor)}
 #archUpgradeBtn[disabled]{cursor:var(--qi-cursor)}
 </style>
@@ -1494,6 +1555,14 @@ button, a, input, select, textarea, label, summary, [role="button"]{cursor:var(-
         <button class="tbtn2" id="btnUse" type="button" aria-label="Talk or use">Use</button>
         <button class="tbtn2" id="btnJump" type="button" aria-label="Jump">Jump</button>
       </div>
+    </div>
+    <!-- DRAGON CONTROL BAR (Jonathan's order): while your dragon is out, a centred row at the bottom of the screen names the ride's keys — R = Put Away FIRST, then T = Mount, Y = Take Off (greyed until mounted; Y = Land in the air), Space = Fly Up, Shift = Fly Down, the whole row centred. Desktop only — on phones the touch Take Off button takes the same grey rule instead (see the mobile dragon sync) -->
+    <div id="dragonBar" role="group" aria-label="Dragon controls">
+      <button class="dbtn" id="dbAway" type="button">R = Put Away</button>
+      <button class="dbtn" id="dbMount" type="button">T = Mount</button>
+      <button class="dbtn" id="dbFly" type="button">Y = Take Off</button>
+      <button class="dbtn" id="dbUp" type="button">Space = Fly Up</button>
+      <button class="dbtn" id="dbDown" type="button">Shift = Fly Down</button>
     </div>
     <p class="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</p>
     <div id="err" role="alert"></div>
@@ -6842,10 +6911,24 @@ three/build/three.module.js:
       menuBackdropTex.encoding = THREE.sRGBEncoding;
       menuBackdropTex.wrapS = menuBackdropTex.wrapT = THREE.ClampToEdgeWrapping;   // NO REPEATS, EVER (Jonathan's order): the menu samples one window inside the image and the edges clamp — the texture can never tile, so no seam can ever appear in the menu background
       var menuBackdrop = new THREE.Group();
-      var backdropPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map:menuBackdropTex, color:0xbfbfbf, fog:false, depthWrite:false }));   // MENU DIM (Jonathan's order): the material colour multiplies the nebula texture — 0xbfbfbf ≈ 75% brightness, a modest quarter-darker dimming of the BACKDROP IMAGE ONLY. The sparkle shell is a separate mesh/material and stays full-brightness; the in-world sky dome is untouched
+      var backdropPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map:menuBackdropTex, color:0x666666, fog:false, depthWrite:false }));   // MENU DIM (Jonathan's order): the material colour multiplies the nebula texture — and the multiplier works in LINEAR space, which the sRGB output mostly undoes: the old 0xbfbfbf (0.75) presented on screen at barely a tenth darker, no visible dim at all. 0x666666 (0.40) is the multiplier that actually PRESENTS the backdrop at ≈75% of its former on-screen brightness. The sparkle shell dims to the same on-screen 75% through its own copy of the twinkle shader (menuSparkleMat, below), so the whole menu BACKGROUND sits at 75% and the hero pops; the in-world sky dome is untouched, and nothing is overlaid over the character or the platform
       backdropPlane.position.z = -115;
       backdropPlane.renderOrder = -10;
       menuBackdrop.add(backdropPlane);
+      /* MENU DIM — THE SPARKLES TOO (Jonathan's order): the menu's
+         star sparkles are the other half of the menu BACKGROUND, so
+         they dim to the same 75% as the backdrop image — the whole
+         backdrop sits at one brightness and QI pops against it. The
+         menu shell gets its OWN copy of the shared twinkle shader
+         with the 75% folded into its fragment output: the shared
+         sparkleMat itself is untouched, so the WORLD dome's stars
+         keep their full brightness, and no overlay, wash or filter
+         of any kind goes over the character or the platform — they
+         render exactly as before, full brightness and crisp. The
+         clone's uniforms are fed alongside the shared material's
+         in the animate loop. */
+      var menuSparkleMat = sparkleMat.clone();
+      menuSparkleMat.fragmentShader = menuSparkleMat.fragmentShader.replace('gl_FragColor = vec4(col, a * vTw);', 'gl_FragColor = vec4(col * 0.53, a * vTw);');   // additive blending: scaling the colour scales the starlight the shell adds — 0.53 in linear space is what presents at ≈75% on screen (the same correction as the backdrop plane's colour), with the twinkle and cross flare unchanged
       /* the flat sky's own sparkle shell: the same shared twinkle
          shader, with its stars scattered over a flat slab just in
          front of the backdrop plane instead of over a sphere, and
@@ -6869,7 +6952,7 @@ three/build/three.module.js:
         fg.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
         fg.setAttribute('aScale', new THREE.BufferAttribute(scl, 1));
         fg.setAttribute('aTint', new THREE.BufferAttribute(tint, 1));
-        var fp = new THREE.Points(fg, sparkleMat);
+        var fp = new THREE.Points(fg, menuSparkleMat);   // the menu's own DIMMED copy of the twinkle shader — the backdrop's stars sit at the same 75% as the backdrop image (see menuSparkleMat above)
         fp.frustumCulled = false;
         fp.renderOrder = -9;
         return fp;
@@ -6878,6 +6961,25 @@ three/build/three.module.js:
       function layoutMenuBackdrop(){
         var a = window.innerWidth / window.innerHeight;
         var hh = 115 * Math.tan(camera.fov * Math.PI / 360), k = 1.6;   // overscan: the plane over-covers the frustum, so the phone view-offset shift and the orbit tilt can never bare an edge — the UV window below is set independently of the plane's size, so overscan only crops the window, it never stretches it
+        /* CENTRED ON THE VISIBLE FRUSTUM (the stretched-top fix,
+           Jonathan's report): on phones the showcase camera carries
+           a view offset (applyShowcaseFraming shifts the visible
+           frustum DOWN in camera space by 27% of its height to lift
+           QI into the top band), but this backdrop group used to
+           stay centred on the camera AXIS — so the visible window
+           sat hard against one end of the plane, its overscan
+           margin on that side shrunk to a sliver, and the top of
+           the select screen showed the plane's edge region of the
+           nebula window, smeared and stretched-looking, instead of
+           the window's middle. The group now moves WITH the offset
+           frustum: its centre is the visible frustum's centre at
+           the plane's depth, so the margin is even on every side
+           and the top of the screen shows the same natural,
+           centred nebula as the rest. No offset (desktop / world)
+           means no shift, exactly as before. */
+        var shY = 0;
+        if (camera.view && camera.view.enabled && camera.view.fullHeight) shY = -(camera.view.offsetY / camera.view.fullHeight) * (2 * hh);
+        menuBackdrop.position.y = shY;
         backdropPlane.scale.set(hh * a * 2 * k, hh * 2 * k, 1);
         var iw = (menuBackdropTex.image && menuBackdropTex.image.width) || 1774;
         var ih = (menuBackdropTex.image && menuBackdropTex.image.height) || 887;
@@ -16118,8 +16220,35 @@ three/build/three.module.js:
                196) or the rim climb beyond it, so the city ground
                can never touch or blend against the mountains. The
                hallway blend and the seam melt are untouched, as
-               before. Colour only — no height moves. */
-            var bowlU = (1 - sstep(156, 180, dC)) * (1 - sstep(0.8, 5.5, wh));
+               before. Colour only — no height moves.
+               FLUSH PERIMETER AT THE GREY ROAD (Jonathan's order —
+               from his screenshot of the city's edge: the circular
+               melt above cut the SQUARE street grid on a curve, so
+               the block pads and the cross-streets east of the last
+               full road poked out into the grass at ragged, uneven
+               lengths, fading a little further wherever the circle
+               happened to reach). The bowl blend is a SQUARE now,
+               measured by sqD = max(|lx|, |lz|) — the grid's own
+               shape — and it is aligned to the OUTERMOST road ring:
+               the grid's roads centre on every multiple of 46, so
+               the ring road runs at sqD 184, its asphalt spanning
+               179–189 and its outer sidewalk 189–192.5. The blend
+               holds FULL through the whole ring road and its
+               sidewalk, then ends in one short straight melt
+               (192.5 → 196.5) just past the sidewalk's outer edge,
+               the same line on all four sides. The perimeter of
+               Quantum City is that ring road, flush: every street
+               inside it runs into it and stops, no road or block
+               pad crosses it, and beyond it there is only grass —
+               the extra roads that used to run out to the grass do
+               not show any more. The height gate is unchanged, so
+               where the rim climbs at the bowl's corners the grass
+               and rock still take over on the slope exactly as
+               before; the building aprons, the hallway blend and
+               the seam melt below are untouched. Colour only — no
+               height moves. */
+            var sqD = Math.max(Math.abs(lx), Math.abs(lz));
+            var bowlU = (1 - sstep(192.5, 196.5, sqD)) * (1 - sstep(0.8, 5.5, wh));
             var hallU = (1 - sstep(105, 252, lx)) * sstep(-160, -30, lx);
             var urban = Math.max(bowlU, hallU * bandW);
             urban = urban * urban * (3 - 2 * urban);
@@ -17830,7 +17959,7 @@ three/build/three.module.js:
         var name, dmg, color, count, isEq, sub;
         if (kind === 'shadow'){ name = SHADOW_WEAPONS[f].name; dmg = SHADOW_WEAPONS[f].dmg; color = SHADOW_WEAPONS[f].color; count = invShadow[f]; isEq = invShadowEq[f] && invShadow[f] > 0; sub = 'Damage ' + dmg + ' · Shadow weapon — boss drop'; }
         else { var T = tiers[idx]; name = T.name; dmg = T.dmg; color = T.color; count = 1; isEq = !invShadowEq[f] && invTierOf(f) === idx; sub = 'Damage ' + dmg + ' · Tier ' + (idx + 1) + ' of ' + tiers.length; }
-        var r = document.createElement('button'); r.type = 'button'; r.className = 'inv-row';
+        var r = document.createElement('button'); r.type = 'button'; r.className = 'inv-row' + (isEq ? ' eq' : '');   // EQUIPPED = GREEN (Jonathan's order): the equipped weapon's row carries the green 'eq' border (see .inv-row.eq) — the gear rows in renderInvList already did this; weapon rows now match
         var cv = document.createElement('canvas'); cv.width = 88; cv.height = 88; r.appendChild(cv);
         var tx = document.createElement('div');
         var nm = document.createElement('div'); nm.className = 'inv-row-name'; nm.textContent = name;
@@ -17864,7 +17993,7 @@ three/build/three.module.js:
           gearEl.innerHTML = '';
           ['helmet', 'body', 'boots'].forEach(function(gs){
             var eqId = invGearEq[gs], it = eqId ? GEAR_ITEMS[eqId] : null;
-            var b = document.createElement('button'); b.type = 'button'; b.className = 'inv-slot' + (invSelSlot === 'g:' + gs ? ' sel' : '');   // ACTIVE SLOT (Jonathan's order): the selected gear slot gets the yellow 'sel' border — exactly one slot of the six carries it at a time, and it moves with the selection
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'inv-slot' + (invView === 'items' && invSelSlot === 'g:' + gs ? ' sel' : '');   // ACTIVE SLOT (Jonathan's order): the selected gear slot gets the yellow 'sel' border — exactly one slot of the six carries it at a time, and it moves with the selection. VIEW RULE (Jonathan's order): while Item Storage or Unique Items is open, NO slot carries the yellow border — the open view's button does instead; back in the items view the last selected slot (invSelSlot, untouched by view switches) is highlighted again
             var kd = document.createElement('div'); kd.className = 'inv-slot-kind'; kd.textContent = gs; b.appendChild(kd);
             var cv = document.createElement('canvas'); cv.width = 108; cv.height = 108; b.appendChild(cv);
             var nm = document.createElement('div'); nm.className = 'inv-eq-name'; nm.textContent = it ? it.name : 'Empty'; b.appendChild(nm);
@@ -17877,7 +18006,7 @@ three/build/three.module.js:
         slotsEl.innerHTML = '';
         ['sword', 'bow', 'staff'].forEach(function(f){
           var it = invEquippedItem(f);
-          var b = document.createElement('button'); b.type = 'button'; b.className = 'inv-slot' + (invSelSlot === f ? ' sel' : '');   // ACTIVE SLOT (Jonathan's order): the same rule for the weapon slots — the selected one carries the yellow 'sel' border
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'inv-slot' + (invView === 'items' && invSelSlot === f ? ' sel' : '');   // ACTIVE SLOT (Jonathan's order): the same rule for the weapon slots — the selected one carries the yellow 'sel' border, and only in the items view (see the view rule on the gear slots above)
           var kd = document.createElement('div'); kd.className = 'inv-slot-kind'; kd.textContent = f; b.appendChild(kd);
           var cv = document.createElement('canvas'); cv.width = 108; cv.height = 108; b.appendChild(cv);
           var nm = document.createElement('div'); nm.className = 'inv-eq-name'; nm.textContent = it.name;
@@ -17964,9 +18093,12 @@ three/build/three.module.js:
         var uw = document.getElementById('uniqueWrap'); if (uw) uw.style.display = unique ? '' : 'none';
         var btn = document.getElementById('invStorageBtn'); if (btn) btn.textContent = storage ? '← Back to Inventory' : 'Item Storage';
         var ubtn = document.getElementById('invUniqueBtn'); if (ubtn) ubtn.textContent = unique ? '← Back to Inventory' : 'Unique Items';
+        if (btn) btn.classList.toggle('sel', storage);   // OPEN VIEW = YELLOW (Jonathan's order): while Item Storage is open, the Item Storage button itself carries the yellow border and every one of the six slots is unselected; same for Unique Items on its own button. Going Back (items view) clears both buttons' rings…
+        if (ubtn) ubtn.classList.toggle('sel', unique);
         var sc = document.getElementById('invScroll'); if (sc) sc.scrollTop = 0;
         if (storage) renderStorage();
         if (unique && typeof renderUniqueItems === 'function') renderUniqueItems();
+        renderInventory();   // …and the slots re-render in the new view state: no slot highlighted while storage / unique is open, and back in the items view the LAST selected slot (invSelSlot is never touched by view switches) carries the yellow border again
       }
       function storageItemList(){
         /* Weapons are deliberately NOT listed here — they belong to
@@ -18064,14 +18196,15 @@ three/build/three.module.js:
          at hub/users/<uid> as valeKeybinds (loaded in
          applySavedProgress); guests keep theirs for the session.
          Movement (WASD / arrows) and Options (Escape) are fixed. */
-      var KB_DEFAULTS = { target:'KeyX', map:'KeyV', inv:'KeyB', char:'KeyC', quests:'KeyZ', interact:'KeyF', swapNext:'KeyE', swapPrev:'KeyQ', jump:'Space', teleport:'KeyG' };
+      var KB_DEFAULTS = { target:'KeyX', map:'KeyV', inv:'KeyB', char:'KeyC', quests:'KeyZ', interact:'KeyF', swapNext:'KeyE', swapPrev:'KeyQ', jump:'Space', teleport:'KeyG', dragonAway:'KeyR', dragonMount:'KeyT', dragonFly:'KeyY', dragonUp:'Space', dragonDown:'ShiftLeft' };   // DRAGON BINDS (Jonathan's order): the dragon controls live in this menu too — Put Away (R), Mount / Dismount (T), Take Off / Land (Y), Fly Up (Space, the same key as Jump: context decides, exactly as it always has) and Fly Down (Shift) are rebindable like everything else; the handlers read KB.* so a rebind moves the key AND the dragon bar's labels together
       var KB = {};
       (function(){ for (var k in KB_DEFAULTS) KB[k] = KB_DEFAULTS[k]; })();
-      var KB_LABELS = { target:'Target enemy', map:'World map', inv:'Inventory', char:'Character menu', quests:'Quest log', interact:'Interact / talk / open', swapNext:'Swap weapon — next', swapPrev:'Swap weapon — previous', jump:'Jump', teleport:'Teleport menu (owner)' };
+      var KB_LABELS = { target:'Target enemy', map:'World map', inv:'Inventory', char:'Character menu', quests:'Quest log', interact:'Interact / talk / open', swapNext:'Swap weapon — next', swapPrev:'Swap weapon — previous', jump:'Jump', teleport:'Teleport menu (owner)', dragonAway:'Dragon — summon / put away', dragonMount:'Dragon — mount / dismount', dragonFly:'Dragon — take off / land', dragonUp:'Dragon — fly up (hold)', dragonDown:'Dragon — fly down (hold)' };
       var kbCapture = null;
       function kbName(code){
         if (!code) return '—';
         if (code === 'Space') return 'Space';
+        if (code === 'ShiftLeft' || code === 'ShiftRight') return 'Shift';   // either shift reads as the one word — it is Fly Down's default bind and the dragon bar's label
         if (code.indexOf('Key') === 0) return code.slice(3);
         if (code.indexOf('Digit') === 0) return code.slice(5);
         if (code.indexOf('Arrow') === 0) return code.slice(5);
@@ -19486,11 +19619,11 @@ three/build/three.module.js:
             else showBanner('Weapon drawn', 1100);
             return;
           }
-          if (e.code === 'KeyT' && !e.repeat){ if (typeof dragonToggleMount === 'function') dragonToggleMount(); return; }   // DRAGON MOUNT (Jonathan's order): T mounts / dismounts your summoned dragon (Medium or Large only)
-          if (e.code === 'KeyY' && !e.repeat){ if (typeof dragonToggleFly === 'function') dragonToggleFly(); return; }   // DRAGON FLIGHT (Jonathan's order): Y takes off / lands while riding a Large dragon
+          if (e.code === KB.dragonMount && !e.repeat){ if (typeof dragonToggleMount === 'function') dragonToggleMount(); return; }   // DRAGON MOUNT (Jonathan's order): the Mount / Dismount key — default T, REBINDABLE in Options → Keybinds (KB.dragonMount) — mounts / dismounts your summoned dragon (Medium or Large only)
+          if (e.code === KB.dragonFly && !e.repeat){ if (typeof dragonToggleFly === 'function') dragonToggleFly(); return; }   // DRAGON FLIGHT (Jonathan's order): the Take Off / Land key — default Y, rebindable (KB.dragonFly) — takes off / lands while riding a Large dragon
           if ((e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat){ if (typeof dragonStartStunt === 'function') dragonStartStunt('roll'); return; }   // FLIGHT STUNT (Jonathan's order): 1 = BARREL ROLL while in the air on the dragon (never while landing — dragonStartStunt's guards enforce it)
           if ((e.code === 'Digit2' || e.code === 'Numpad2') && !e.repeat){ if (typeof dragonStartStunt === 'function') dragonStartStunt('loop'); return; }   // FLIGHT STUNT (Jonathan's order): 2 = LOOP while in the air on the dragon
-          if (e.code === 'KeyR' && !e.repeat){ if (typeof dragonBtnTap === 'function') dragonBtnTap(); return; }   // DRAGON PUT AWAY / SUMMON (Jonathan's order, corrected: R, not U): R is another keybind for the DRAGON BUTTON itself — the exact same tap: with a dragon out it puts it away, with none out it summons yours
+          if (e.code === KB.dragonAway && !e.repeat){ if (typeof dragonBtnTap === 'function') dragonBtnTap(); return; }   // DRAGON PUT AWAY / SUMMON (Jonathan's order, corrected: R, not U — and now REBINDABLE as KB.dragonAway): this key is another bind for the DRAGON BUTTON itself — the exact same tap: with a dragon out it puts it away, with none out it summons yours
           if (e.code === KB.swapNext && !e.repeat){ swapWeapon(1); return; }    // swap to the next weapon (sword → bow → staff) — keybindable, default E
           if (e.code === KB.swapPrev && !e.repeat){ swapWeapon(-1); return; }   // swap back — default Q
           if (e.code === KB.jump){ e.preventDefault(); if (!e.repeat) doJump(); return; }        // jump — default Space
@@ -19637,6 +19770,50 @@ three/build/three.module.js:
           if (rb) rb.addEventListener('click', function(){ setLookPct(150); });
           setLookPct(150);
         })();
+        /* ============ MOUSE TRACE — TEMPORARY DIAGNOSTIC, OFF BY DEFAULT ============
+           (Jonathan's Windows mouse investigation — report first, no
+           fix.) Enabled ONLY by ?mousetrace=1 in the URL. While on,
+           this look state machine keeps a rolling on-screen log of the
+           last ~50 events IT sees: pointerdown / pointerup /
+           pointercancel with button + buttons bitmask, contextmenu,
+           pointerlockchange, pointerlockerror, every
+           requestPointerLock outcome (granted raw / granted adjusted
+           / rejected, with the time since the last lock exit), WHICH
+           release path ends each drag, and throttled locked-mousemove
+           samples (movementX, the clientX delta, the lookScale
+           applied, and the resulting yaw change) — so one screenshot
+           of a failed drag shows exactly which step broke. Pure
+           observation: every hook below is an `if (MT)` log line and
+           changes NO behaviour; with the flag absent, MT is null and
+           none of this exists. Delete the whole trace once the
+           Windows fault is pinned. */
+        var MT = null;
+        try { if (/[?&]mousetrace=1(&|$)/.test(location.search || '')) MT = { lines:[], t0:performance.now(), lastExitAt:0, lastMoveLog:0, lx:null, ly:null, box:null }; } catch(e){ MT = null; }
+        function mtLog(msg){
+          if (!MT) return;
+          MT.lines.push('+' + Math.round(performance.now() - MT.t0) + 'ms ' + msg);
+          if (MT.lines.length > 50) MT.lines.splice(0, MT.lines.length - 50);
+          if (MT.box) MT.box.textContent = 'MOUSE TRACE — newest at bottom\n' + MT.lines.join('\n');
+        }
+        function mtMoveSample(e, mdx, mdy, fb){
+          if (!MT) return;
+          var cdx = (MT.lx === null) ? 0 : e.clientX - MT.lx, cdy = (MT.ly === null) ? 0 : e.clientY - MT.ly;
+          MT.lx = e.clientX; MT.ly = e.clientY;
+          var now = performance.now();
+          if (now - MT.lastMoveLog < 100) return;   // samples are throttled to 10/s so a drag's other events stay in the 50-line window
+          MT.lastMoveLog = now;
+          var sc = fb ? lookScale(false) : lookScale(true);
+          mtLog('move mv=(' + mdx + ',' + mdy + ') cΔ=(' + cdx + ',' + cdy + ')' + (fb ? ' FALLBACK' : '') + ' scale=' + sc.toFixed(2) + ' yawΔ=' + (-(mdx * sc) * lookSpeed).toFixed(3));
+        }
+        if (MT){
+          var mtBox = document.createElement('div');
+          mtBox.id = 'mouseTraceBox';
+          mtBox.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;width:min(440px,calc(100vw - 16px));height:46vh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:rgba(4,6,14,.88);border:1px solid rgba(201,168,106,.7);border-radius:8px;color:#cfe0ff;font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:6px 8px;pointer-events:none;white-space:pre-wrap;word-break:break-word';
+          document.body.appendChild(mtBox);
+          MT.box = mtBox;
+          mtLog('MOUSE TRACE ON — isWin=' + isWin + ' WIN_RAW=' + WIN_RAW + ' WIN_ADJ=' + WIN_ADJ + ' look=' + lookPct + '% speed=' + lookSpeed.toFixed(4));
+          mtLog('platform: ' + (((navigator.userAgentData || {}).platform) || navigator.platform || '?'));
+        }
         function applyLook(dx, dy){
           /* PER-EVENT TURN CAP — WINDOWS ONLY: no single mouse event
              may turn the camera more than this many (already
@@ -19668,22 +19845,50 @@ three/build/three.module.js:
           if (document.pointerLockElement === el) return;
           plReqAt = performance.now();   // the engage window opens: release paths stand down for the drag that asked for this lock until it lands (see plReqAt above)
           plRawPending = false;
+          if (isWin){
+            /* WINDOWS GOES STRAIGHT TO THE ADJUSTED LOCK (the spin
+               fix — Jonathan's verdict: the camera STILL spins way
+               too fast on Windows while the character-select orbit
+               and the no-lock fallback drag feel right). The raw
+               (unadjustedMovement) lock is the odd path out: it is
+               the one path where his Windows machine's counts per
+               inch run far hotter than anything the Mac side ever
+               delivers, and no constant correction factor tamed it
+               (v1 exempted it, v2 scaled it 0.6 — still way too
+               fast). The plain lock's movementX comes through the
+               same OS-adjusted pipeline as the fallback drag and the
+               select-screen orbit — the Windows paths that already
+               feel right — and lookScale corrects it with WIN_ADJ
+               like everything else adjusted. Pointer lock still
+               gives the endless spin; only the input flavour
+               changes. Mac is untouched: it still asks for raw
+               first, exactly as before. */
+            if (MT) mtLog('REQ lock (adjusted — Windows skips raw) — since last exit: ' + (MT.lastExitAt ? Math.round(plReqAt - MT.lastExitAt) + 'ms' : '—'));
+            try { var pw = el.requestPointerLock(); if (pw && pw.catch) pw.catch(function(){}); if (MT && pw && pw.then) pw.then(function(){ mtLog('lock outcome: GRANTED ADJUSTED (Windows)'); }, function(errw){ mtLog('lock outcome: REJECTED (Windows adjusted) (' + ((errw && errw.name) || 'error') + ') — the fallback drag carries this press'); }); } catch(ew){}
+            return;
+          }
+          if (MT) mtLog('REQ lock (raw) — since last exit: ' + (MT.lastExitAt ? Math.round(plReqAt - MT.lastExitAt) + 'ms' : '—'));
           try {
             var p = el.requestPointerLock({ unadjustedMovement:true });
-            if (p && p.then) p.then(function(){ plRawPending = true; if (plActive) plRaw = true; }, function(){
+            if (p && p.then) p.then(function(){ plRawPending = true; if (plActive) plRaw = true; if (MT) mtLog('lock outcome: GRANTED RAW'); }, function(err){
+              if (MT) mtLog('lock outcome: raw REJECTED (' + ((err && err.name) || 'error') + ') → plain request follows');
               // the raw request was refused (platform without raw support, or Chrome's re-lock cooldown right after the last exit): fall back to a plain lock — adjusted input, which lookScale corrects for on Windows
-              try { var p2 = el.requestPointerLock(); if (p2 && p2.catch) p2.catch(function(){}); } catch(e){}
+              try { var p2 = el.requestPointerLock(); if (p2 && p2.catch) p2.catch(function(){}); if (MT && p2 && p2.then) p2.then(function(){ mtLog('lock outcome: GRANTED ADJUSTED (fallback)'); }, function(err2){ mtLog('lock outcome: fallback REJECTED (' + ((err2 && err2.name) || 'error') + ')'); }); } catch(e){}
             });
             else if (p && p.catch) p.catch(function(){});
+            else if (MT) mtLog('lock request returned no promise (legacy path) — pointerlockchange will tell');
           } catch(e){
-            try { var p3 = el.requestPointerLock(); if (p3 && p3.catch) p3.catch(function(){}); } catch(e2){}
+            if (MT) mtLog('lock raw request THREW (' + ((e && e.name) || 'error') + ') → plain request follows');
+            try { var p3 = el.requestPointerLock(); if (p3 && p3.catch) p3.catch(function(){}); if (MT && p3 && p3.then) p3.then(function(){ mtLog('lock outcome: GRANTED ADJUSTED (sync path)'); }, function(){ mtLog('lock outcome: REJECTED (sync path)'); }); } catch(e2){}
           }
         }
         function exitPointerLock(){
+          if (MT && document.pointerLockElement) mtLog('exitPointerLock() called');
           if (document.pointerLockElement){ try { document.exitPointerLock(); } catch(e){} }
         }
         document.addEventListener('pointerlockchange', function(){
           plActive = document.pointerLockElement === el;
+          if (MT){ if (plActive) mtLog('pointerlockchange → LOCKED (rawPending=' + plRawPending + ', since last exit: ' + (MT.lastExitAt ? Math.round(performance.now() - MT.lastExitAt) + 'ms' : '—') + ')'); else { MT.lastExitAt = performance.now(); mtLog('pointerlockchange → EXITED'); } }
           plFbX = null; plFbY = null;   // a new lock (or its loss) restarts the clientX fallback tracking from the next event — no stale delta across locks
           if (plActive) plRaw = plRawPending; else { plRaw = false; plRawPending = false; }
           /* LOCK LOST MID-DRAG = DRAG OVER (Windows stuck-drag fix):
@@ -19708,10 +19913,34 @@ three/build/three.module.js:
              IIFE has executed) is safe. */
           if (!plActive){
             var lk = (drag && drag.sawLock) ? drag : ((typeof dlgDrag !== 'undefined' && dlgDrag && dlgDrag.sawLock) ? dlgDrag : null);
-            if (lk && performance.now() - (lk.t || 0) > 250) releaseMouseLook();
+            if (lk && performance.now() - (lk.t || 0) > 250){
+              if (isWin && (mouseState.lmb || mouseState.rmb)){
+                /* WINDOWS (the mid-drag death fix — Jonathan's
+                   report: "when I drag it just stops dragging"): the
+                   lock dropped out but a button is STILL physically
+                   held, so the drag is NOT over — the user never let
+                   go. Ending it here buried a live drag every time
+                   Chrome on Windows dropped or revoked the lock
+                   under one (cooldown shuffle, capture handover).
+                   The drag now survives on the clientX fallback
+                   path: the window pointermove drivers kept lx/ly
+                   in sync under the lock precisely so this handover
+                   is seamless, and the ordinary release (pointerup /
+                   the mouseup net) ends the drag as usual. If the
+                   release was genuinely eaten along with the lock,
+                   the now-unlocked reconcile clears the flags and
+                   drops the record on the next move whose bitmask
+                   reads the button up, so nothing can latch.
+                   Non-Windows keeps the old rule word for word. */
+                if (MT) mtLog('pointerlockchange — lock lost mid-drag on Windows but a button is still held: drag KEPT, the fallback path carries it');
+              } else {
+                if (MT) mtLog('RELEASE PATH: pointerlockchange — lock lost mid-drag, drag ended');
+                releaseMouseLook();
+              }
+            }
           }
         });
-        document.addEventListener('pointerlockerror', function(){ plActive = false; plRaw = false; plRawPending = false; });
+        document.addEventListener('pointerlockerror', function(){ if (MT) mtLog('pointerlockerror'); plActive = false; plRaw = false; plRawPending = false; });
         document.addEventListener('mousemove', function(e){
           if (!plActive || mode !== 'play') return;   // BOTH buttons drive look from this one locked path — that is what makes their speeds identical
           if (!(mouseState.rmb || mouseState.lmb || drag || (typeof dlgDrag !== 'undefined' && dlgDrag))) return;   // a live drag record also proves a button is down: the button FLAGS alone no longer gate this driver, because on Windows a flag can be cleared mid-lock by the very bitmask machinery that was supposed to protect it (see reconcileMouse) — a locked drag must keep turning the camera for as long as the lock and the drag live, whatever the flags say
@@ -19740,6 +19969,7 @@ three/build/three.module.js:
           }
           plFbX = e.clientX; plFbY = e.clientY;
           if (!mdx && !mdy) return;
+          if (MT) mtMoveSample(e, mdx, mdy, fb);   // MOUSE TRACE: one throttled sample per locked move — movementX, clientX delta, scale applied, yaw change (see the MT block above)
           applyLook(mdx * (fb ? lookScale(false) : lookScale(true)), mdy * (fb ? lookScale(false) : lookScale(true)));   // lookScale is 1 on non-Windows; on Windows it now corrects the raw path too (WIN_RAW), not just adjusted input — see the v2 note at lookScale. drag.moved below keeps the RAW pixels, so the click-vs-drag threshold means the same thing on every platform
           if (drag){ drag.moved += Math.abs(mdx) + Math.abs(mdy); drag.sawLock = true; }   // sawLock: this drag genuinely drove under the lock — if the lock is now lost mid-drag, the pointerlockchange handler ends the drag cleanly instead of leaving it half-latched (see there)
           if (typeof dlgDrag !== 'undefined' && dlgDrag) dlgDrag.sawLock = true;
@@ -19747,6 +19977,7 @@ three/build/three.module.js:
         });
         el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
         el.addEventListener('pointerdown', function(e){
+          if (MT && e.pointerType === 'mouse') mtLog('pointerdown CANVAS btn=' + e.button + ' buttons=' + e.buttons + ' mode=' + mode + ' lock=' + (plActive ? 'on' : 'off'));
           if (mode !== 'play' || e.pointerType !== 'mouse') return;
           ensureAudio();
           if (e.button === 0){
@@ -19763,6 +19994,7 @@ three/build/three.module.js:
           if (drag && !(e.buttons & (drag.button === 0 ? 1 : 2))) drag = null;   // the recorded drag's button is NOT physically down (its release was eaten somewhere) — the stale drag dies here instead of hijacking this press
           if (drag || dlgDrag) return;   // a second button joining mid-drag only updates the button state (both-buttons run) — and never starts a second drag record for the same pointer
           drag = { id:e.pointerId, button:e.button, lx:e.clientX, ly:e.clientY, sx:e.clientX, sy:e.clientY, t:performance.now(), moved:0 };   // sx/sy = the press point: under pointer lock clientX freezes, so a short click's target raycast must use where the press STARTED
+          if (MT) mtLog('drag START (canvas) btn=' + e.button);
           try { el.setPointerCapture(e.pointerId); } catch(err){}
         });
         /* The canvas drag is driven from a WINDOW capture listener,
@@ -19794,13 +20026,39 @@ three/build/three.module.js:
           applyLook(dx * lookScale(false), dy * lookScale(false));
         }, true);
         function endP(e, isCancel){
+          /* WINDOWS CAPTURE-HANDOVER GUARD (the drag-killed-at-birth
+             fix): taking pointer lock makes the browser hand pointer
+             capture over, and on Windows Chrome that handover can
+             deliver a pointercancel for the very pointer that just
+             pressed. This function is where BOTH unguarded funnels
+             land — the canvas pointercancel listener and the window
+             capture-phase release finalizer call straight into
+             endP — so a handover cancel ended the newborn drag and
+             cleared its button flag while the lock engaged a moment
+             later: lock on, button physically down, drag record
+             gone, camera dead. A cancel that arrives while the lock
+             is held, or inside the lock's engage window (plReqAt),
+             is the lock's own bookkeeping — never a release — and
+             is ignored whole: no flag cleared, no drag ended, no
+             lock exited. A cancel with no lock held and no request
+             in flight is a real browser revocation and still ends
+             the drag, exactly as before (the same rule the window
+             pointercancel net below already uses). Windows-only:
+             Mac pointercancel behaviour is unchanged, word for
+             word. */
+          if (isCancel && isWin && e.pointerType === 'mouse' && (plActive || performance.now() - plReqAt <= 1000)){
+            if (MT) mtLog('pointercancel IGNORED — capture handover inside the lock engage window (lock=' + (plActive ? 'on' : 'off') + ', sinceReq=' + Math.round(performance.now() - plReqAt) + 'ms)');
+            return;
+          }
           if (e.pointerType === 'mouse'){
+            if (MT && (mouseState.lmb || mouseState.rmb)) mtLog((isCancel ? 'pointercancel' : 'pointerup') + ' → endP btn=' + e.button + ' buttons=' + e.buttons + ' flagsBefore lmb=' + mouseState.lmb + ' rmb=' + mouseState.rmb + ' drag=' + (drag ? 'live' : 'none'));   // MOUSE TRACE: logged once per release — the capture-phase caller runs first and clears the flags, so the later endP calls for the same release stay silent
             if (e.button === 0) mouseState.lmb = false;
             if (e.button === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
             if (!mouseState.lmb && !mouseState.rmb) exitPointerLock();   // keep the lock while the OTHER button is still held (both-buttons run)
           }
           if (drag && e.pointerId === drag.id){
             var was = drag; drag = null;
+            if (MT) mtLog('RELEASE PATH: endP (' + (isCancel ? 'pointercancel' : 'pointerup') + ') ended the canvas drag — moved=' + Math.round(was.moved) + 'px, click=' + (!isCancel && was.moved < 6 && performance.now() - was.t < 450));
             if (mode === 'play' && !isCancel && was.moved < 6 && performance.now() - was.t < 450){
               handleClick(was.sx != null ? was.sx : e.clientX, was.sy != null ? was.sy : e.clientY, was.button);
               window.__pickStamp = { t:performance.now(), x:(was.sx != null ? was.sx : e.clientX), y:(was.sy != null ? was.sy : e.clientY) };   // stamp the handled press so the independent click path below never fires handleClick twice for the same press
@@ -19842,7 +20100,7 @@ three/build/three.module.js:
             if (e.button === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
             if (!mouseState.lmb && !mouseState.rmb) exitPointerLock();
           }
-          if (drag && e.pointerId === drag.id) drag = null;
+          if (drag && e.pointerId === drag.id){ if (MT) mtLog('RELEASE PATH: window pointerup (bubble) dropped the canvas drag — endP had not'); drag = null; }
         });
         /* RELEASE FINALIZER (window, capture phase): the FIRST
            release handler to run for any mouse release anywhere in
@@ -19877,6 +20135,7 @@ three/build/three.module.js:
            the canvas itself. */
         var dlgDrag = null;
         window.addEventListener('pointerdown', function(e){
+          if (MT && e.pointerType === 'mouse' && mode === 'play' && e.target !== el) mtLog('pointerdown WINDOW btn=' + e.button + ' buttons=' + e.buttons + ' target=' + (e.target ? (e.target.id ? '#' + e.target.id : (e.target.tagName || '?')) : '?') + ' lock=' + (plActive ? 'on' : 'off'));
           if (typeof worldEntering !== 'undefined' && worldEntering) return;   // the black loading screen owns the mouse — no camera drags through it
           if (mode !== 'play' || e.pointerType !== 'mouse') return;
           if (e.button !== 0 && e.button !== 2) return;
@@ -19897,6 +20156,7 @@ three/build/three.module.js:
           }
           if (drag || dlgDrag) return;   // a drag for this pointer is already running (started on the canvas, or the other button joined first) — its path drives; never two drag records for one pointer
           dlgDrag = { id:e.pointerId, button:e.button, lx:e.clientX, ly:e.clientY, moved:0, cap:false, t:performance.now() };   // t: the press time — the pointerlockchange handler uses it to spare a just-started drag from a previous lock's exit shuffle
+          if (MT) mtLog('drag START (off-canvas) btn=' + e.button);
           tryPointerLock();   // endless spin works over dialogues too
         }, true);
         window.addEventListener('pointermove', function(e){
@@ -19910,6 +20170,7 @@ three/build/three.module.js:
         }, true);
         window.addEventListener('pointerup', function(e){
           if (dlgDrag && e.pointerId === dlgDrag.id){
+            if (MT) mtLog('RELEASE PATH: dlg pointerup ended the off-canvas drag — btn=' + e.button + ' buttons=' + e.buttons);
             var db = dlgDrag.button; dlgDrag = null;
             if (e.button === 0) mouseState.lmb = false;
             if (e.button === 2 || db === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
@@ -19918,6 +20179,8 @@ three/build/three.module.js:
         }, true);
         window.addEventListener('pointercancel', function(e){
           if (dlgDrag && e.pointerId === dlgDrag.id){
+            if (isWin && (plActive || performance.now() - plReqAt <= 1000)){ if (MT) mtLog('dlg pointercancel IGNORED — capture handover inside the lock engage window'); return; }   // same handover guard as endP: the lock taking capture is the lock's own bookkeeping, not a release — a cancel outside the window still ends the drag below, exactly as before
+            if (MT) mtLog('RELEASE PATH: dlg pointercancel ended the off-canvas drag');
             var cb2 = dlgDrag.button; dlgDrag = null;
             if (cb2 === 0) mouseState.lmb = false;
             if (cb2 === 2){ mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = ''; }
@@ -19963,6 +20226,7 @@ three/build/three.module.js:
              real release) — there it still ends the drag. A release
              under an ACTIVE lock is ended by pointerup / the
              mouseup net / Esc, as everywhere else. */
+          if (MT) mtLog('contextmenu — isWin=' + isWin + ' lock=' + (plActive ? 'on' : 'off') + ' sinceReq=' + Math.round(performance.now() - plReqAt) + 'ms → ' + ((isWin && !plActive && performance.now() - plReqAt > 1000) ? 'RELEASE PATH: contextmenu ends the drag' : 'swallowed only'));
           if (isWin && !plActive && performance.now() - plReqAt > 1000) releaseMouseLook();
         }, true);
         el.addEventListener('wheel', function(e){
@@ -19978,6 +20242,7 @@ three/build/three.module.js:
           setPlayZoom(playZoom * (wd > 0 ? 1.09 : 0.92));
         }, { passive:false });
         window.addEventListener('blur', function(){
+          if (MT && (drag || dlgDrag || mouseState.lmb || mouseState.rmb || plActive)) mtLog('RELEASE PATH: window blur — drag state cleared');
           mouseState.lmb = false; mouseState.rmb = false; drag = null; dlgDrag = null; exitPointerLock();
           document.body.style.cursor = ''; el.style.cursor = '';
           for (var k in keysDown) keysDown[k] = false;
@@ -20026,6 +20291,7 @@ three/build/three.module.js:
            and a window mouseup net catches releases pointerup never
            delivered. See reconcileMouse below for the full rules. */
         function releaseMouseLook(){
+          if (MT) mtLog('RELEASE PATH: releaseMouseLook() ran — flags + drag records cleared, lock exited');
           mouseState.lmb = false; mouseState.rmb = false; drag = null; dlgDrag = null;
           lmbStrikes = 0; rmbStrikes = 0;
           document.body.style.cursor = ''; el.style.cursor = '';
@@ -20081,18 +20347,20 @@ three/build/three.module.js:
           var need = 1;   // unlocked only now (the lock case stands down above): one "button is up" reading drops the state, exactly as v1/v2 did unlocked
           if (e.buttons & 1) lmbStrikes = 0;
           else if (mouseState.lmb && ++lmbStrikes >= need){
+            if (MT) mtLog('RELEASE PATH: reconcileMouse — LMB read UP (buttons=' + e.buttons + '), flag dropped');
             mouseState.lmb = false; lmbStrikes = 0;
             if (drag && drag.button === 0) drag = null;   // drop a drag only when ITS button is physically up — a both-buttons run keeps its drag when one button is let go
             if (dlgDrag && dlgDrag.button === 0) dlgDrag = null;
           }
           if (e.buttons & 2) rmbStrikes = 0;
           else if (mouseState.rmb && ++rmbStrikes >= need){
+            if (MT) mtLog('RELEASE PATH: reconcileMouse — RMB read UP (buttons=' + e.buttons + '), flag dropped');
             mouseState.rmb = false; rmbStrikes = 0;
             document.body.style.cursor = ''; el.style.cursor = '';
             if (drag && drag.button === 2) drag = null;
             if (dlgDrag && dlgDrag.button === 2) dlgDrag = null;
           }
-          if (!mouseState.lmb && !mouseState.rmb && (drag || dlgDrag)){ drag = null; dlgDrag = null; }   // no button is held at all, yet a drag record survives — it can only be stale
+          if (!mouseState.lmb && !mouseState.rmb && (drag || dlgDrag)){ if (MT) mtLog('RELEASE PATH: reconcileMouse — no button held but a drag record survived, dropped as stale'); drag = null; dlgDrag = null; }   // no button is held at all, yet a drag record survives — it can only be stale
           if (!mouseState.lmb && !mouseState.rmb && plActive) exitPointerLock();   // nothing held: a still-held lock is stale too — drop it so the next press starts clean
         }
         window.addEventListener('pointermove', reconcileMouse, true);
@@ -20110,11 +20378,13 @@ three/build/three.module.js:
            click handler itself, so nothing can double-target. */
         window.addEventListener('mouseup', function(e){
           if (e.button === 0 && mouseState.lmb){
+            if (MT) mtLog('RELEASE PATH: mouseup net — LMB release that pointerup never reported');
             mouseState.lmb = false;
             if (drag && drag.button === 0) drag = null;
             if (dlgDrag && dlgDrag.button === 0) dlgDrag = null;
           }
           if (e.button === 2 && mouseState.rmb){
+            if (MT) mtLog('RELEASE PATH: mouseup net — RMB release that pointerup never reported');
             mouseState.rmb = false; document.body.style.cursor = ''; el.style.cursor = '';
             if (drag && drag.button === 2) drag = null;
             if (dlgDrag && dlgDrag.button === 2) dlgDrag = null;
@@ -20122,6 +20392,7 @@ three/build/three.module.js:
           if (!mouseState.lmb && !mouseState.rmb && plActive) exitPointerLock();
         }, true);
         window.addEventListener('pointercancel', function(e){
+          if (MT) mtLog('pointercancel (window net) — lock=' + (plActive ? 'on' : 'off') + ' sinceReq=' + Math.round(performance.now() - plReqAt) + 'ms → ' + ((!plActive && performance.now() - plReqAt > 1000) ? 'RELEASE PATH: pointercancel ends the drag' : 'ignored — the lock\u2019s own bookkeeping'));
           if (!plActive && performance.now() - plReqAt > 1000) releaseMouseLook();   // a cancel with the lock held — or still inside the lock's engage window (plReqAt), where the cancel is the capture handover to the incoming lock — is the lock's own bookkeeping, not a release: hands off live drags (see the repair note above, and the engage-window guard at the contextmenu handler). A cancel long after any lock activity still ends a stuck drag exactly as before
         }, true);
         /* NO release on lostpointercapture, on any platform (see
@@ -20135,7 +20406,7 @@ three/build/three.module.js:
            macOS the event fires on the press itself, so it stays a
            pure swallow and Mac right-drags are untouched. */
         document.addEventListener('visibilitychange', function(){
-          if (document.hidden) releaseMouseLook();
+          if (document.hidden){ if (MT) mtLog('RELEASE PATH: visibilitychange — tab hidden'); releaseMouseLook(); }
         });
       })();
       /* ================= MOBILE TOUCH CONTROLS =================
@@ -20380,6 +20651,39 @@ three/build/three.module.js:
         var flyBtn = document.getElementById('btnFly');
         thumbTap(mountBtn, function(){ if (typeof dragonToggleMount === 'function') dragonToggleMount(true); });   // the mobile Mount button — it just flips the ride like every other mount path; the camera zoom-out needs no code here, it is STATE-DRIVEN off dragonMounted itself in updateMountZoom
         thumbTap(flyBtn, function(){ if (typeof dragonToggleFly === 'function') dragonToggleFly(); });
+        /* ============ DRAGON CONTROL BAR (desktop, Jonathan's order) ============
+           While a dragon is out, a row of buttons centred at the
+           bottom of the screen names the ride's keys: R = Put Away
+           FIRST, then T = Mount,
+           Y = Take Off — GREYED OUT until you are mounted, live the
+           moment you are on, and Y = Land while in the air — with
+           Space = Fly Up and Shift = Fly Down beside them. The
+           buttons are live controls, not just labels: T and Y tap
+           through to the very same toggles the keys call, and Fly
+           Up / Fly Down are hold buttons feeding the same
+           dragonKeys Space / Shift feed. The 200ms sync below
+           drives the bar's visibility, labels and grey state off
+           the live dragon state, exactly like the mobile buttons.
+           (This bar is the one place the mount keys are spelled
+           out — Jonathan asked for it by name.) */
+        var dbBar = document.getElementById('dragonBar');
+        var dbAwayBtn = document.getElementById('dbAway');
+        var dbMountBtn = document.getElementById('dbMount');
+        var dbFlyBtn = document.getElementById('dbFly');
+        var dbUpBtn = document.getElementById('dbUp');
+        var dbDownBtn = document.getElementById('dbDown');
+        [dbAwayBtn, dbMountBtn, dbFlyBtn, dbUpBtn, dbDownBtn].forEach(function(b){ if (b) b.addEventListener('pointerdown', function(e){ e.preventDefault(); }); });   // a press on the bar never focuses a button — Space stays the Fly Up key, never a second click on the last button pressed
+        if (dbAwayBtn) dbAwayBtn.addEventListener('click', function(e){ e.currentTarget.blur(); if (typeof dragonBtnTap === 'function') dragonBtnTap(); });   // R = PUT AWAY (Jonathan's order): FIRST in the row — the exact tap the R key makes on the dragon button itself (with a dragon out, it puts it away; the flight guard inside refuses mid-air, like every put-away path)
+        if (dbMountBtn) dbMountBtn.addEventListener('click', function(e){ e.currentTarget.blur(); if (typeof dragonToggleMount === 'function') dragonToggleMount(); });
+        if (dbFlyBtn) dbFlyBtn.addEventListener('click', function(e){ e.currentTarget.blur(); if (typeof dragonToggleFly === 'function') dragonToggleFly(); });
+        function dbHold(btn, key){
+          if (!btn) return;
+          btn.addEventListener('pointerdown', function(){ if (dragonMounted && dragonFlying) dragonKeys[key] = true; });
+          ['pointerup','pointerleave','pointercancel'].forEach(function(ev){ btn.addEventListener(ev, function(){ dragonKeys[key] = false; }); });
+          btn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+        }
+        dbHold(dbUpBtn, 'up');   // FLY UP — hold, Space's twin
+        dbHold(dbDownBtn, 'down');   // FLY DOWN — hold, Shift's twin
         var rollBtn = document.getElementById('btnRoll');
         var loopBtn = document.getElementById('btnLoop');
         thumbTap(rollBtn, function(){ if (typeof dragonStartStunt === 'function') dragonStartStunt('roll'); });   // FLIGHT STUNTS (Jonathan's order): the mobile twins of the 1 / 2 keys — same function, same guards (air only, never mid-landing, never mid-stunt)
@@ -20391,8 +20695,29 @@ three/build/three.module.js:
           var D = dragonOut ? dragonData[dragonOut] : null;
           var mountable = !!(D && D.h && (D.a || 1) >= 2);
           var large = mountable && (D.a || 1) >= 3;
-          if (mountBtn){ mountBtn.style.display = mountable ? 'grid' : 'none'; if (mountable){ var ml = dragonMounted ? 'Dismount' : 'Mount'; if (mountBtn.textContent !== ml) mountBtn.textContent = ml; } }
-          if (flyBtn){ flyBtn.style.display = large ? 'grid' : 'none'; if (large){ var fl = dragonFlying ? 'Land' : 'Take Off'; if (flyBtn.textContent !== fl) flyBtn.textContent = fl; } }
+          if (mountBtn){ mountBtn.style.display = mountable ? 'grid' : 'none'; if (mountable){ var ml = dragonMounted ? 'Dismount' : 'Mount'; if (mountBtn.textContent !== ml) mountBtn.textContent = ml; } var mAir = !!(dragonMounted && (dragonFlying || dragonFlyAlt > 0)); if (mountBtn.disabled !== mAir) mountBtn.disabled = mAir; mountBtn.classList.toggle('off', mAir); }   // DISMOUNT GREYED IN THE AIR (Jonathan's order): while flying — or still gliding down through the landing — the mobile Mount button reads Dismount, so it greys out and disables until the dragon is on the ground; dragonToggleMount refuses a mid-air dismount anyway, the button now SAYS so
+          if (flyBtn){ flyBtn.style.display = large ? 'grid' : 'none'; if (large){ var fl = (dragonFlying || dragonFlyAlt > 0) ? 'Land' : 'Take Off'; if (flyBtn.textContent !== fl) flyBtn.textContent = fl; } var fLanding = !!(dragonMounted && !dragonFlying && dragonFlyAlt > 0); var fGrey = !dragonMounted || fLanding; if (flyBtn.disabled !== fGrey) flyBtn.disabled = fGrey; flyBtn.classList.toggle('off', fGrey); }   // TAKE OFF GREYED UNTIL MOUNTED (Jonathan's order): the mobile Take Off button wears the desktop bar's grey rule — greyed and disabled until you are ON the dragon; mounted it goes live, and in the air it reads Land. LAND UNTIL TOUCHDOWN (Jonathan's order): the label keys off the ALTITUDE as well as the flight flag — Y flips dragonFlying off the moment the descent STARTS, but the button keeps reading Land for the whole landing glide and only turns back to Take Off once dragonFlyAlt reaches 0 and the dragon has actually landed. LAND GREYED WHILE LANDING (Jonathan's order): for that same glide the button ALSO greys out and disables — you are already landing, so there is nothing to press — and it only comes back, reading Take Off, at actual touchdown
+          if (dbBar){   // DRAGON CONTROL BAR sync (desktop): the bar shows whenever a dragon is out in the world; its Y button greys until mounted and reads Land in the air, and Mount reads Dismount while riding
+            var barOn = !!(dragonOut && mode === 'play');
+            dbBar.classList.toggle('show', barOn);
+            if (barOn){
+              var kbA = kbName(KB.dragonAway), kbM = kbName(KB.dragonMount), kbF = kbName(KB.dragonFly), kbU = kbName(KB.dragonUp), kbD = kbName(KB.dragonDown);   // KEYBINDS (Jonathan's order): the bar names the CURRENT binds — rebind a dragon key in Options → Keybinds and this row renames itself on the next sync tick (the buttons' fixed widths never move — see the #dbtn CSS)
+              var dal = kbA + ' = Put Away'; if (dbAwayBtn && dbAwayBtn.textContent !== dal) dbAwayBtn.textContent = dal;
+              var dml = kbM + (dragonMounted ? ' = Dismount' : ' = Mount'); if (dbMountBtn && dbMountBtn.textContent !== dml) dbMountBtn.textContent = dml;
+              var dfl = kbF + ((dragonFlying || dragonFlyAlt > 0) ? ' = Land' : ' = Take Off'); if (dbFlyBtn && dbFlyBtn.textContent !== dfl) dbFlyBtn.textContent = dfl;   // LAND UNTIL TOUCHDOWN (Jonathan's order): same rule as the mobile button — Land for the whole landing glide, Take Off only once the altitude reaches 0 and the dragon has actually landed
+              var dul = kbU + ' = Fly Up'; if (dbUpBtn && dbUpBtn.textContent !== dul) dbUpBtn.textContent = dul;
+              var ddl = kbD + ' = Fly Down'; if (dbDownBtn && dbDownBtn.textContent !== ddl) dbDownBtn.textContent = ddl;
+              var yLanding = !!(dragonMounted && !dragonFlying && dragonFlyAlt > 0);   // LANDING (Jonathan's order): the glide down — dragonFlying already off, altitude still sinking — during which the Y button keeps reading Land (see the label rule above) AND greys out below
+              var yOff = !dragonMounted || yLanding; if (dbFlyBtn){ if (dbFlyBtn.disabled !== yOff) dbFlyBtn.disabled = yOff; dbFlyBtn.classList.toggle('off', yOff); }   // LAND GREYED WHILE LANDING (Jonathan's order): the desktop Y button disables and greys for the whole landing glide — you are already landing — and returns live, reading Take Off, only once the dragon has actually landed; before mounting it stays greyed as before
+              var airOff = !!(dragonMounted && (dragonFlying || dragonFlyAlt > 0));   // IN THE AIR (Jonathan's order): Put Away and Dismount grey out and disable for the whole flight AND the landing glide — both are landed-only actions and their handlers already refuse mid-air; the buttons come back the moment the dragon is on the ground
+              if (dbAwayBtn){ if (dbAwayBtn.disabled !== airOff) dbAwayBtn.disabled = airOff; dbAwayBtn.classList.toggle('off', airOff); }
+              if (dbMountBtn){ if (dbMountBtn.disabled !== airOff) dbMountBtn.disabled = airOff; dbMountBtn.classList.toggle('off', airOff); }
+              var vertOff = !(dragonMounted && dragonFlying);   // FLY UP / FLY DOWN LIVE ONLY IN THE AIR (Jonathan's order): while the dragon is on the ground — and through the landing glide — Space = Fly Up and Shift = Fly Down wear the same grey and disable, exactly like the mobile Fly Up / Fly Down (Sprint / Use only carry those names while flying); they go live the moment the dragon is actually flying. Their hold handlers already refuse on the ground, so this only makes the buttons SAY it
+              if (dbUpBtn){ if (dbUpBtn.disabled !== vertOff) dbUpBtn.disabled = vertOff; dbUpBtn.classList.toggle('off', vertOff); }
+              if (dbDownBtn){ if (dbDownBtn.disabled !== vertOff) dbDownBtn.disabled = vertOff; dbDownBtn.classList.toggle('off', vertOff); }
+              if (vertOff){ dragonKeys.up = false; dragonKeys.down = false; }   // no Fly Up / Fly Down hold may linger into the ground state — a button disabled mid-hold can swallow its own pointerup, and a stuck key would climb or sink the next takeoff uninvited (the keyboard twins self-heal on the next auto-repeat keydown, exactly as the mobile hold clear below works)
+            }
+          }
           var stuntable = !!(dragonMounted && dragonFlying);   // FLIGHT STUNT BUTTONS: shown only while IN THE AIR (mounted and flying) — they vanish for the landing glide and on the ground, exactly when the stunts themselves are refused
           if (rollBtn) rollBtn.style.display = stuntable ? 'grid' : 'none';
           if (loopBtn) loopBtn.style.display = stuntable ? 'grid' : 'none';
@@ -20608,6 +20933,7 @@ three/build/three.module.js:
           camera.clearViewOffset();
         }
         camera.updateProjectionMatrix();
+        if (menuSkyWanted && typeof syncMenuSky === 'function') syncMenuSky();   // the backdrop re-centres on the (possibly just shifted) visible frustum — see layoutMenuBackdrop's stretched-top fix; without this the return-to-menu path applied the offset AFTER the backdrop's last layout and left it off-centre
       }
       function resetShowcaseCamera(){
         var hv = VIEWS.hero, hf = frameDist();
@@ -23924,12 +24250,27 @@ three/build/three.module.js:
          kill (enemy id + kill sequence), so a goblin's guts and
          its pizza slice land next to each other, each pickable on
          its own. */
+      /* ENEMY ID NUMBER (the pizza bug, fixed): enemy ids are
+         STRINGS — 'e' + spawn index, e.g. 'e42' (see spawnEnemy) —
+         so arithmetic on en.id itself ('e42' % 7) is NaN. The drop
+         fan-out below and the pizza slice's ground rotation both
+         did exactly that. Guts roll first and take the clean
+         corpse spot (no arithmetic), so guts always showed; a
+         pizza slice — usually the kill's SECOND drop — got a NaN
+         landing spot, and a NaN rotation when it was the first, so
+         it spawned at NaN coordinates and never appeared at all:
+         goblins "only dropped guts". Every drop angle now derives
+         from the id's numeric part. */
+      function enemyIdNum(en){
+        var n = parseInt(String(en.id).replace(/[^0-9]/g, ''), 10);
+        return isFinite(n) ? n : 0;
+      }
       function dropSpotFor(en){
         var base = en.id + ':' + (en.killSeq || 0);
         var n = 0;
         for (var i = 0; i < groundDrops.length; i++) if (groundDrops[i].baseKey === base) n++;
         if (!n) return { x:en.x, z:en.z, baseKey:base };
-        var a = (n - 1) * 2.35 + (en.id % 7) * 0.5;   // successive drops step around the corpse — beside the last one, never on it
+        var a = (n - 1) * 2.35 + (enemyIdNum(en) % 7) * 0.5;   // successive drops step around the corpse — beside the last one, never on it
         return { x:en.x + Math.cos(a) * 0.95, z:en.z + Math.sin(a) * 0.95, baseKey:base };
       }
       function spawnSacDrop(en){
@@ -24021,7 +24362,7 @@ three/build/three.module.js:
         var g = new THREE.Group();
         var slice = makePizzaSliceMesh();
         slice.rotation.x = -Math.PI / 2 + 0.06;   // lying flat on the ground, pepperoni up, tip toward the corpse
-        slice.rotation.z = (en.id % 8) * 0.7;
+        slice.rotation.z = (enemyIdNum(en) % 8) * 0.7;   // the id's NUMERIC part — en.id is a string ('e42'), and 'e42' % 8 is NaN, which silently killed the slice's render (see enemyIdNum)
         slice.position.set(-0.1, 0.10, 0.28);
         g.add(slice);
         var glow = glowSprite(g, 0xffa040, 1.5, 0, 0.30, 0, 0.5);   // a soft warm glow so the drop reads at a glance, like the others
@@ -26523,11 +26864,120 @@ three/build/three.module.js:
       function qlogGearSpec(id){
         return { type:id, color:(typeof GEAR_ITEMS !== 'undefined' && GEAR_ITEMS[id]) ? GEAR_ITEMS[id].color : undefined };
       }
+      /* QUEST DETAIL (Jonathan's order): every quest in the log
+         carries a Detail button; pressing it swaps the log's list
+         for that quest's OVERVIEW in the same window — giver,
+         story, live objective, rewards and status — and the
+         overview's ← Back button returns to the list, so another
+         quest's detail can be opened next. The overview text is
+         each giver's own words, the same text their dialogs speak.
+         questLogDetail holds the open quest's id, or null for the
+         list; the log's open-reset (below) clears it, so the log
+         always opens on the list. */
+      var questLogDetail = null;
+      function qlogDetailData(id){
+        if (id === 'pack') return {
+          name:'Thin the Pack', giver:'Elder Nucleus • Keeper of the Atom • Quantum Vale',
+          status: questState === 'active' ? 'In Progress' : questState === 'ready' ? 'Ready to Turn In' : 'Completed',
+          statusCls: questState === 'ready' ? ' ready' : questState === 'done' ? ' done' : '',
+          overview: questState === 'done' ? 'The pack was thinned and the Vale road made safe — Elder Nucleus counts this quest complete.' : 'The shadow wolves grow bold, young guardian. Their den lies far out to the west, hard against the mountains — a long trek across the Vale. Thin the pack — drive off five of them — and Quantum Vale will breathe easier.',
+          objLabel: questState === 'ready' ? 'Return to Elder Nucleus' : 'Shadow Wolves slain',
+          objNum: questState === 'ready' ? 'Turn In' : questState === 'done' ? (QUEST_NEED + ' / ' + QUEST_NEED + ' ✓') : (questKills + ' / ' + QUEST_NEED),
+          objDone: questState !== 'active',
+          rewards: [{ spec:{ type:'xp' }, label:QUEST_XP + ' XP' }, { spec:{ type:'crystal' }, label:QUEST_CRYSTALS + ' Quantum Crystals' }],
+          tracked: questTracked, canTrack: (questState === 'active' || questState === 'ready'),
+          flipTrack: function(){ questTracked = !questTracked; }
+        };
+        if (id === 'snow') return {
+          name:'The Southern Snows', giver:'Elder Nucleus • Keeper of the Atom • Quantum Vale',
+          status: snowQuestState === 'active' ? 'In Progress' : snowQuestState === 'ready' ? 'Ready to Turn In' : 'Completed',
+          statusCls: snowQuestState === 'ready' ? ' ready' : snowQuestState === 'done' ? ' done' : '',
+          overview: snowQuestState === 'done' ? 'Five white wolves culled and the southern road made safe — the Snow Boots were earned, and this quest stands complete.' : 'In the Southern Snows, beyond the south arch, white wolves hunt the drifts and harry every traveller on the cold road. Cull five of them. In return Elder Nucleus gives more than coin — the Snow Boots of the old wardens, which make light work of deep snow while you wear them.',
+          objLabel: snowQuestState === 'ready' ? 'Return to Elder Nucleus' : 'Snow Wolves slain',
+          objNum: snowQuestState === 'ready' ? 'Turn In' : snowQuestState === 'done' ? (SNOW_NEED + ' / ' + SNOW_NEED + ' ✓') : (snowKills + ' / ' + SNOW_NEED),
+          objDone: snowQuestState !== 'active',
+          rewards: [{ spec:{ type:'xp' }, label:SNOW_XP + ' XP' }, { spec:qlogGearSpec('snowboots'), label:'Snow Boots' }],
+          tracked: snowTracked, canTrack: (snowQuestState === 'active' || snowQuestState === 'ready'),
+          flipTrack: function(){ snowTracked = !snowTracked; }
+        };
+        if (id === 'sac') return {
+          name:'Silk for the Doctor', giver:'Corvane • The Plague Doctor • By the QI flag, right of the Quantum Arcana',
+          status: invSacs >= SAC_NEED ? 'Ready to Turn In' : 'In Progress',
+          statusCls: invSacs >= SAC_NEED ? ' ready' : '',
+          overview: 'The spiders in the trees at the old cave site, far north, leave an egg sac in the silk when one falls. Corvane needs the sacs for his work: bring him ten at a time and he pays in Quantum Crystals — and however many you carry beyond ten he will buy as well, ten at a time. Walk to a dropped sac and press Use to pick it up. The offer never closes.',
+          objLabel: invSacs >= SAC_NEED ? 'Return to Corvane' : 'Spider Egg Sacs',
+          objNum: invSacs >= SAC_NEED ? 'Turn In' : (Math.min(invSacs, SAC_NEED) + ' / ' + SAC_NEED),
+          objDone: invSacs >= SAC_NEED,
+          rewards: [{ spec:{ type:'crystal' }, label:SAC_CRYSTALS + ' Quantum Crystals' }],
+          tracked: sacTracked, canTrack: true,
+          flipTrack: function(){ sacTracked = !sacTracked; }
+        };
+        if (id === 'guts') return {
+          name:'Goblin Guts', giver:'Corvane • The Plague Doctor • By the QI flag, right of the Quantum Arcana',
+          status: invGuts > 0 ? 'Ready to Turn In' : 'In Progress',
+          statusCls: invGuts > 0 ? ' ready' : '',
+          overview: 'The goblins of the camp out east carry something Corvane needs in their bellies. When one falls, sometimes its guts spill — pink, still warm. Bring him every Goblin Gut you find and he will pay ◆ ' + GUTS_PRICE + ' apiece. It is a standing buy order, unlocked by the 100 Spider Silk handed in under Silk for the Doctor — and it never closes.',
+          objLabel: invGuts > 0 ? 'Return to Corvane' : 'Goblin Guts',
+          objNum: invGuts > 0 ? 'Turn In' : (invGuts + ' carried'),
+          objDone: invGuts > 0,
+          rewards: [{ spec:{ type:'crystal' }, label:GUTS_PRICE + ' per Goblin Gut' }],
+          tracked: gutsTracked, canTrack: true,
+          flipTrack: function(){ gutsTracked = !gutsTracked; }
+        };
+        if (id === 'pizza') return {
+          name:'Pizza for Big Boy', giver:'Big Boy • The Purple Giant • Beside the red-roof house, right of the Quantum Abbey',
+          status: invPizza >= PIZZA_NEED ? 'Ready to Turn In' : 'In Progress',
+          statusCls: invPizza >= PIZZA_NEED ? ' ready' : '',
+          overview: '"You smell that? That is the last slice I have, and it is already in my mouth. A big Inu needs MORE pizza." The goblins at the camp out east carry slices sometimes — while this quest is open, a slain goblin drops a slice about one kill in four. Walk to a dropped slice and press Use to pick it up, and bring Big Boy ten at a time. He is always hungry, so the offer never closes.',
+          objLabel: invPizza >= PIZZA_NEED ? 'Return to Big Boy' : 'Pizza Slices',
+          objNum: invPizza >= PIZZA_NEED ? 'Turn In' : (Math.min(invPizza, PIZZA_NEED) + ' / ' + PIZZA_NEED),
+          objDone: invPizza >= PIZZA_NEED,
+          rewards: [{ spec:{ type:'crystal' }, label:PIZZA_CRYSTALS + ' Quantum Crystals' }],
+          tracked: pizzaTracked, canTrack: true,
+          flipTrack: function(){ pizzaTracked = !pizzaTracked; }
+        };
+        return null;
+      }
+      function renderQuestDetail(id){
+        var d = qlogDetailData(id);
+        if (!d){ questLogDetail = null; renderQuestLog(); return; }
+        var qTitle = document.getElementById('questLogTitle');
+        if (qTitle) qTitle.textContent = d.name;
+        var nav = qlogEl('div', 'qlog-nav');
+        var backBtn = qlogEl('button', 'qlog-navbtn', '← Back to Quest Log');
+        backBtn.type = 'button';
+        backBtn.setAttribute('aria-label', 'Back to the quest log');
+        backBtn.addEventListener('click', function(){ questLogDetail = null; renderQuestLog(); });   // BACK (Jonathan's order): the overview closes back to the quest list, ready to open another quest's detail
+        nav.appendChild(backBtn);
+        questLogBody.appendChild(nav);
+        var card = qlogEl('div', 'qlog-detail');
+        var head = qlogEl('div', 'qlog-detail-head');
+        head.appendChild(qlogEl('b', 'qlog-name', d.name));
+        head.appendChild(qlogEl('span', 'qlog-status' + d.statusCls, d.status));
+        card.appendChild(head);
+        card.appendChild(qlogEl('div', 'qlog-giver', d.giver));
+        card.appendChild(qlogEl('p', 'qlog-overview', d.overview));
+        var orow = qlogEl('span', 'qlog-obj' + (d.objDone ? ' done' : ''));
+        orow.appendChild(qlogEl('span', '', d.objLabel));
+        orow.appendChild(qlogEl('span', 'n', d.objNum));
+        card.appendChild(orow);
+        var rew = qlogEl('span', 'qlog-rew');
+        d.rewards.forEach(function(r){ rew.appendChild(qlogReward(r.spec, r.label)); });
+        card.appendChild(rew);
+        if (d.canTrack){
+          var tBtn = qlogEl('button', 'qlog-track', d.tracked ? '✓ Tracked' : 'Track');   // the same Track toggle the quest's row carries, live in the overview too
+          tBtn.type = 'button';
+          tBtn.addEventListener('click', function(){ d.flipTrack(); updateQuestUI(); saveProgress(); });
+          card.appendChild(tBtn);
+        }
+        questLogBody.appendChild(card);
+      }
       function renderQuestLog(){
         if (!questLogBody) return;
         questLogBody.innerHTML = '';
         var qTitle = document.getElementById('questLogTitle');
         if (qTitle) qTitle.textContent = questLogView === 'completed' ? 'Completed Quests' : 'Quest Log — Quantum Vale';
+        if (questLogDetail){ renderQuestDetail(questLogDetail); return; }   // DETAIL VIEW: a quest's overview replaces the list in this same window until Back is pressed
         /* VIEW SWITCH (Jonathan's order): the ACTIVE view carries a
            "Completed Quests" button — pressing it changes the menu
            to show the completed quests; the COMPLETED view carries
@@ -26580,6 +27030,10 @@ three/build/three.module.js:
           tBtn.addEventListener('click', function(){ questTracked = !questTracked; updateQuestUI(); saveProgress(); });   // the tracking choice saves to the account with the quest, so it survives reloads like the quest itself
           card.appendChild(tBtn);
         }
+        var packDBtn = qlogEl('button', 'qlog-detail-btn', 'Detail');   // DETAIL (Jonathan's order): swaps the log for this quest's overview — Back returns to the list
+        packDBtn.type = 'button';
+        packDBtn.addEventListener('click', function(){ questLogDetail = 'pack'; renderQuestLog(); });
+        card.appendChild(packDBtn);
         questLogBody.appendChild(card);
         }
         if (snowQuestState !== 'none' && (questLogView === 'completed') === (snowQuestState === 'done')){
@@ -26610,6 +27064,10 @@ three/build/three.module.js:
             wTBtn.addEventListener('click', function(){ snowTracked = !snowTracked; updateQuestUI(); saveProgress(); });
             wCard.appendChild(wTBtn);
           }
+          var snowDBtn = qlogEl('button', 'qlog-detail-btn', 'Detail');
+          snowDBtn.type = 'button';
+          snowDBtn.addEventListener('click', function(){ questLogDetail = 'snow'; renderQuestLog(); });
+          wCard.appendChild(snowDBtn);
           questLogBody.appendChild(wCard);
         }
         if (sacQuestSeen && questLogView !== 'completed'){
@@ -26636,6 +27094,10 @@ three/build/three.module.js:
           sTBtn.type = 'button';
           sTBtn.addEventListener('click', function(){ sacTracked = !sacTracked; updateQuestUI(); saveProgress(); });
           sCard.appendChild(sTBtn);
+          var sacDBtn = qlogEl('button', 'qlog-detail-btn', 'Detail');
+          sacDBtn.type = 'button';
+          sacDBtn.addEventListener('click', function(){ questLogDetail = 'sac'; renderQuestLog(); });
+          sCard.appendChild(sacDBtn);
           questLogBody.appendChild(sCard);
         }
         if (gutsQuestSeen && questLogView !== 'completed'){
@@ -26665,6 +27127,10 @@ three/build/three.module.js:
           gTBtn.type = 'button';
           gTBtn.addEventListener('click', function(){ gutsTracked = !gutsTracked; updateQuestUI(); saveProgress(); });
           gCard.appendChild(gTBtn);
+          var gutsDBtn = qlogEl('button', 'qlog-detail-btn', 'Detail');
+          gutsDBtn.type = 'button';
+          gutsDBtn.addEventListener('click', function(){ questLogDetail = 'guts'; renderQuestLog(); });
+          gCard.appendChild(gutsDBtn);
           questLogBody.appendChild(gCard);
         }
         if (pizzaQuestSeen && questLogView !== 'completed'){
@@ -26692,6 +27158,10 @@ three/build/three.module.js:
           zTBtn.type = 'button';
           zTBtn.addEventListener('click', function(){ pizzaTracked = !pizzaTracked; updateQuestUI(); saveProgress(); });
           zCard.appendChild(zTBtn);
+          var pizzaDBtn = qlogEl('button', 'qlog-detail-btn', 'Detail');
+          pizzaDBtn.type = 'button';
+          pizzaDBtn.addEventListener('click', function(){ questLogDetail = 'pizza'; renderQuestLog(); });
+          zCard.appendChild(pizzaDBtn);
           questLogBody.appendChild(zCard);
         }
         if (questLogBody.children.length <= 1){   // nothing but the view-switch row rendered — the empty state for whichever view is showing
@@ -26713,7 +27183,7 @@ three/build/three.module.js:
       var questModalEl2 = document.getElementById('questModal');
       if (questModalEl2 && window.MutationObserver){
         new MutationObserver(function(){
-          if (questModalEl2.classList.contains('open') && questLogView !== 'active'){ questLogView = 'active'; renderQuestLog(); }
+          if (questModalEl2.classList.contains('open') && (questLogView !== 'active' || questLogDetail)){ questLogView = 'active'; questLogDetail = null; renderQuestLog(); }   // a fresh open always starts on the active list — a detail overview left open when the log was closed is closed with it
         }).observe(questModalEl2, { attributes:true, attributeFilter:['class'] });
       }
       /* BIG BOY'S ONE MARKER (Jonathan's bug fix — on login with his
@@ -27154,8 +27624,8 @@ three/build/three.module.js:
       var dragonFlames = [];      // the Dragon Breeder's candle-torch flames, flickered in updateDragon (the shop build pushes into this)
       var dragonStepSaveN = 0, dragonPendingSave = false;
       var dragonKeys = { up:false, down:false };   // flight keys, tracked on their own listeners (the main handler swallows Space for jumping before keysDown ever sees it)
-      window.addEventListener('keydown', function(e){ if (e.code === 'Space') dragonKeys.up = true; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dragonKeys.down = true; });
-      window.addEventListener('keyup', function(e){ if (e.code === 'Space') dragonKeys.up = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dragonKeys.down = false; });
+      window.addEventListener('keydown', function(e){ if (e.code === KB.dragonUp) dragonKeys.up = true; if (e.code === KB.dragonDown || (KB.dragonDown === 'ShiftLeft' && e.code === 'ShiftRight')) dragonKeys.down = true; });   // KEYBINDS (Jonathan's order): Fly Up / Fly Down read KB.dragonUp / KB.dragonDown (defaults Space / Shift) — at the Shift default EITHER shift counts, exactly as before; rebind Fly Down in Options and only the new key counts
+      window.addEventListener('keyup', function(e){ if (e.code === KB.dragonUp) dragonKeys.up = false; if (e.code === KB.dragonDown || (KB.dragonDown === 'ShiftLeft' && e.code === 'ShiftRight')) dragonKeys.down = false; });
       window.addEventListener('blur', function(){ dragonKeys.up = false; dragonKeys.down = false; });
       function dragonDef(id){ for (var i = 0; i < DRAGON_DEFS.length; i++) if (DRAGON_DEFS[i].id === id) return DRAGON_DEFS[i]; return null; }
       function dragonStageName(s){ return s === 1 ? 'Baby' : s === 2 ? 'Medium' : 'Large'; }
@@ -30177,6 +30647,23 @@ three/build/three.module.js:
          The feed is the ground truth: a snapshot arriving means the
          realm is Online; its error means Offline. */
       var fbLoading=null;
+      /* NO HANG, EVER (Jonathan's report — mobile sign-in stuck on
+         "Signing in to your Inuverse account…" forever in the
+         preview): every stage of the old sign-in chain could stall
+         WITHOUT ever settling — a script load that neither loaded
+         nor errored, a persistence call wedged on a storage-
+         restricted mobile webview, or the Auth network call itself
+         in a sandboxed preview frame — and not one stage had a
+         timeout, so the status line just sat there. withTimeout
+         bounds a promise; every sign-in stage below is wrapped in
+         it, and a stage that times out falls back to the direct
+         REST sign-in (see hubSignIn), which needs neither the SDK's
+         storage nor its auth frame. */
+      function withTimeout(p, ms, label){
+        return Promise.race([p, new Promise(function(_, rej){
+          setTimeout(function(){ var e = new Error(label || 'timed out'); e.code = 'qi/timeout'; rej(e); }, ms);
+        })]);
+      }
       function loadFirebase(){
         if(typeof firebase!=='undefined') return Promise.resolve();
         if(fbLoading) return fbLoading;
@@ -30187,8 +30674,21 @@ three/build/three.module.js:
             if(i>=files.length){ res(); return; }
             var src=base+files[i++], tries=0;
             (function loadOne(){
-              var sc=document.createElement('script'); sc.src=src; sc.onload=next;
+              var sc=document.createElement('script'); sc.src=src;
+              var settled=false, loadTo=null;
+              function fail(){
+                if (settled) return; settled=true;
+                if (loadTo) clearTimeout(loadTo);
+                sc.onerror();
+              }
+              sc.onload=function(){ if (settled) return; settled=true; if (loadTo) clearTimeout(loadTo); next(); };
+              /* a stalled script (mobile webviews can drop a load
+                 with NEITHER onload nor onerror) counts as a failed
+                 load after 10s, so it takes the same retry / clear
+                 path as an error instead of wedging sign-in forever */
+              loadTo=setTimeout(fail, 10000);
               sc.onerror=function(){
+                if (loadTo) clearTimeout(loadTo);
                 /* ONE DROPPED SCRIPT MUST NOT WEDGE ONLINE PLAY FOR
                    THE WHOLE SESSION (root-cause fix): the old loader
                    rejected once and the rejected promise was cached
@@ -30358,7 +30858,7 @@ three/build/three.module.js:
           if (authPersistenceReady){ wireAuth(); return auth; }
           authPersistenceReady = true;
           return idbUsable().then(function(ok){
-            if (!ok){ try{ return auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(function(){}); }catch(e){} }
+            if (!ok){ try{ return withTimeout(auth.setPersistence(firebase.auth.Auth.Persistence.NONE), 3500, 'persistence timed out').catch(function(){}); }catch(e){} }
           }).then(function(){ wireAuth(); return auth; });
         });
       }
@@ -30384,6 +30884,7 @@ three/build/three.module.js:
             var wasGuestUid = (guestSession && hubUid && String(hubUid).indexOf('guest-') === 0 && hubUid !== user.uid) ? hubUid : null;
             if (wasGuestUid) stopSync();
             guestSession = false;
+            if (restSession && user.uid === hubUid) restSession = false;   // the SDK session caught up with the direct (REST) session for the same account — the SDK is authoritative from here
             hubUser = user; hubUid = user.uid;
             if (!user.isAnonymous && user.email){
               hubDb.ref('hub/users/' + user.uid).once('value').then(function(snap){
@@ -30399,6 +30900,7 @@ three/build/three.module.js:
               showSignedInUI(); startPresenceAndSync();
             }
           } else {
+            if (restSession) return;   // a DIRECT (REST) session is live (see establishRestSession): the SDK has no user because sign-in bypassed it, so its null state is expected here, not a sign-out — tearing down on it would kill the very session that unblocked mobile sign-in
             if (guestSession) return;   // a guest session (locally generated guest id, no auth uid) is live — the null auth state is expected here, not a sign-out
             hubUser = null; hubUid = null; hubAccountName = '';
             setBowTier(0);   // signed out — back to the Basic Bow
@@ -30407,15 +30909,110 @@ three/build/three.module.js:
           }
         });
       }
+      /* ---- DIRECT (REST) SIGN-IN FALLBACK ----
+         When the SDK path stalls or fails on a phone — the SDK
+         scripts, its IndexedDB persistence, or its auth call can
+         all hang inside a mobile webview / preview frame — sign-in
+         falls back to the Identity Toolkit REST API directly: a
+         plain fetch, no SDK storage, no auth frame, with its own
+         12s abort. On success it establishes the session itself
+         (same profile load, same signed-in UI, same presence/sync
+         start as the SDK listener's path); the RTDB channels this
+         session writes are the same ones guest sessions already
+         use unauthenticated, and profile reads/writes ride the
+         REST id token. If the SDK session later lands for the same
+         account, wireAuth adopts it and clears restSession. */
+      var restSession=false, restIdToken='', restRefreshToken='', restTokenExp=0;
+      function restFetch(url, opts, ms){
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var to = ctl ? setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, ms || 12000) : null;
+        if (ctl && opts) opts.signal = ctl.signal;
+        return fetch(url, opts).then(function(r){ if (to) clearTimeout(to); return r; }, function(e){ if (to) clearTimeout(to); throw e; });
+      }
+      function restAuthCall(path, payload){
+        return restFetch('https://identitytoolkit.googleapis.com/v1/accounts:' + path + '?key=' + FB_CFG.apiKey, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(payload) }).then(function(r){
+          return r.json().then(function(j){
+            if (!r.ok){ var e = new Error((j && j.error && j.error.message) || ('HTTP ' + r.status)); e.restCode = (j && j.error && j.error.message) || ''; throw e; }
+            return j;
+          });
+        });
+      }
+      function restRefresh(){
+        return restFetch('https://securetoken.googleapis.com/v1/token?key=' + FB_CFG.apiKey, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:'grant_type=refresh_token&refresh_token=' + encodeURIComponent(restRefreshToken) }).then(function(r){
+          return r.json().then(function(j){
+            if (!r.ok || !j.id_token) throw new Error('refresh failed');
+            restIdToken = j.id_token; hubIdToken = j.id_token;
+            if (j.refresh_token) restRefreshToken = j.refresh_token;
+            restTokenExp = Date.now() + 3300 * 1000;
+            return restIdToken;
+          });
+        });
+      }
+      function restDb(path, method, body){
+        return restFetch(FB_CFG.databaseURL + '/' + path + '.json?auth=' + encodeURIComponent(restIdToken), { method:method || 'GET', headers:{ 'Content-Type':'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(function(r){
+          if (!r.ok) throw new Error('db ' + r.status);
+          return r.json();
+        });
+      }
+      function restErrMsg(e){
+        var c = (e && e.restCode) || '';
+        if (c === 'EMAIL_NOT_FOUND' || c === 'INVALID_PASSWORD' || c === 'INVALID_LOGIN_CREDENTIALS' || c === 'INVALID_EMAIL') return 'That email/password does not match an Inuverse account. Check both and try again — or Create Account if you are new.';
+        if (c === 'EMAIL_EXISTS') return 'That email already has an Inuverse account — use Sign In instead.';
+        if (c.indexOf('WEAK_PASSWORD') === 0) return 'Password is too short — Firebase needs at least 6 characters.';
+        if (c === 'USER_DISABLED') return 'That account has been disabled.';
+        if (c === 'TOO_MANY_ATTEMPTS_TRY_LATER') return 'Too many attempts — wait a minute and try again.';
+        return 'Sign-in could not reach the sign-in service — check your connection and try again, or Play as Guest.';
+      }
+      function establishRestSession(res, isNew, nm, em){
+        restSession = true;
+        restIdToken = res.idToken || ''; restRefreshToken = res.refreshToken || '';
+        restTokenExp = Date.now() + 3300 * 1000;
+        hubIdToken = restIdToken;
+        var uid = res.localId;
+        var wasGuestUid = (guestSession && hubUid && String(hubUid).indexOf('guest-') === 0 && hubUid !== uid) ? hubUid : null;
+        if (wasGuestUid) stopSync();
+        guestSession = false;
+        hubUid = uid;
+        hubUser = { uid:uid, email:em || res.email || null, isAnonymous:false, rest:true, getIdToken:function(force){
+          if (!force && restIdToken && Date.now() < restTokenExp) return Promise.resolve(restIdToken);
+          if (restRefreshToken) return restRefresh();
+          return Promise.resolve(restIdToken);
+        } };
+        if (nm) hubAccountName = nm;
+        return ensureDatabase().catch(function(){ return null; }).then(function(){
+          return restDb('hub/users/' + uid).catch(function(){ return null; }).then(function(d){
+            if (isNew && !d && nm){
+              return restDb('hub/users/' + uid, 'PATCH', { name:nm, hero:1, gender:'m', chips:1000, chipsTs:Date.now(), day:'', email:em || res.email || '', ts:Date.now() }).then(function(){ return d; }, function(){ return d; });
+            }
+            return d;
+          }).then(function(d){
+            if (d && d.name){ hubAccountName = d.name; var hn = document.getElementById('hubNameInput'); if (hn) hn.value = d.name; }
+            if (d && typeof d.bowTier === 'number') setBowTier(d.bowTier);
+            applySavedProgress(d);
+            showSignedInUI(); startPresenceAndSync();
+          });
+        });
+      }
+      function sdkErrIsDefinitive(err){
+        var c = (err && err.code) || '';
+        return c.indexOf('auth/') === 0 && c !== 'auth/network-request-failed' && c !== 'auth/internal-error' && c !== 'auth/timeout';
+      }
       function hubSignIn(){
         var em = (document.getElementById('hubEmailInput').value||'').trim();
         var pw = document.getElementById('hubPassInput').value || '';
         if (!em || !pw){ setConn('Enter your Inuverse email and password first.'); return; }
         setConn('Signing in to your Inuverse account…');
-        ensureFirebase().then(function(auth){
+        withTimeout(ensureFirebase().then(function(auth){
           return auth.signInWithEmailAndPassword(em, pw);
-        }).then(function(){ setConn('● Online — signed in with your Inuverse account.'); })
-        .catch(function(err){ setConn(authErrMsg(err)); });
+        }), 14000, 'sign-in timed out').then(function(){ setConn('● Online — signed in with your Inuverse account.'); })
+        .catch(function(err){
+          if (sdkErrIsDefinitive(err)){ setConn(authErrMsg(err)); return; }
+          setConn('The sign-in service is not answering — trying a direct connection…');
+          restAuthCall('signInWithPassword', { email:em, password:pw, returnSecureToken:true }).then(function(res){
+            return establishRestSession(res, false, '', em);
+          }).then(function(){ setConn('● Online — signed in with your Inuverse account.'); })
+          .catch(function(e2){ setConn(restErrMsg(e2)); });
+        });
       }
       function hubCreateAccount(){
         var em = (document.getElementById('hubEmailInput').value||'').trim();
@@ -30425,7 +31022,7 @@ three/build/three.module.js:
         if (nameReservedForOther(nm)){ setConn('That name is reserved in the Hub — pick another.'); return; }
         if (!em || !pw){ setConn('Enter an email and a password (6+ characters) for the new account.'); return; }
         setConn('Creating your Inuverse account…');
-        ensureFirebase().then(function(auth){
+        withTimeout(ensureFirebase().then(function(auth){
           return auth.createUserWithEmailAndPassword(em, pw).then(function(cred){
             hubAccountName = nm;
             /* first profile write mirrors the Hub's own acctSave shape;
@@ -30436,8 +31033,15 @@ three/build/three.module.js:
               }
             });
           });
-        }).then(function(){ setConn('● Online — account created. This same email & password now works in the Inuverse Hub too.'); })
-        .catch(function(err){ setConn(authErrMsg(err)); });
+        }), 14000, 'account creation timed out').then(function(){ setConn('● Online — account created. This same email & password now works in the Inuverse Hub too.'); })
+        .catch(function(err){
+          if (sdkErrIsDefinitive(err)){ setConn(authErrMsg(err)); return; }
+          setConn('The sign-in service is not answering — trying a direct connection…');
+          restAuthCall('signUp', { email:em, password:pw, returnSecureToken:true }).then(function(res){
+            return establishRestSession(res, true, nm, em);
+          }).then(function(){ setConn('● Online — account created. This same email & password now works in the Inuverse Hub too.'); })
+          .catch(function(e2){ setConn(restErrMsg(e2)); });
+        });
       }
       /* ---- IN-GAME GUEST LOGIN (Jonathan's order) ----
          A player who hit ENTER WORLD without logging in plays as a
@@ -30608,6 +31212,7 @@ three/build/three.module.js:
       function hubSignOut(){
         saveProgress();   // flush the account's XP / level / crystals before the session ends
         guestSession = false;
+        restSession = false; restIdToken = ''; restRefreshToken = ''; restTokenExp = 0; hubIdToken = '';   // a direct (REST) session ends here too — its tokens die with it, so the SDK listener's null state is a real sign-out again from this point
         stopSync();
         loadFirebase().then(function(){
           try{ if(!firebase.apps.length) firebase.initializeApp(FB_CFG); authTouched = true; return firebase.auth().signOut(); }catch(e){}
@@ -32496,7 +33101,7 @@ three/build/three.module.js:
           }
           if (skyDots){ skyDots.rotation.y = t * 0.0022; skyDots.position.x = Math.round(camera.position.x / 260) * 260; skyDots.position.z = Math.round(camera.position.z / 260) * 260; skyDots.position.y = Math.sin(t * 0.07) * 1.2; wobbleSpecks(skyDots, t); }   // FLOATING WHITE DOTS: the whole speck field turns almost imperceptibly and breathes a unit up and down — parallax at every height, never a frozen flat layer. EVERYWHERE (Jonathan's order): the field now also WRAPS AROUND THE CAMERA in whole 260-unit cell steps — the tile re-centres as he crosses each cell boundary, so the specks hold the same density in every area (Vale, forest, snow, temple, even the dungeon) instead of thinning to nothing at the old fixed field's edges. INDIVIDUAL WOBBLE (Jonathan's order): on top of the field motion, wobbleSpecks sways each speck on its own phase
           if (typeof menuDots !== 'undefined' && menuDots && menuDots.visible){ menuDots.rotation.y = t * 0.0022; menuDots.position.y = Math.sin(t * 0.07) * 1.2; wobbleSpecks(menuDots, t); }   // MENU DOTS: the menu field drifts on the same slow turn and breath while the select screen is up, with the same per-speck wobble
-          if (sparkleMat){ sparkleMat.uniforms.uTime.value = t; sparkleMat.uniforms.uH.value = (renderer.domElement.height || window.innerHeight) / (2 * Math.tan(camera.fov * Math.PI / 360)); }   // STAR SPARKLES: feed the shared twinkle shader the time and the viewport height (for distance-sized points) — one update drives both skies' shells
+          if (sparkleMat){ sparkleMat.uniforms.uTime.value = t; sparkleMat.uniforms.uH.value = (renderer.domElement.height || window.innerHeight) / (2 * Math.tan(camera.fov * Math.PI / 360)); if (menuSparkleMat){ menuSparkleMat.uniforms.uTime.value = t; menuSparkleMat.uniforms.uH.value = sparkleMat.uniforms.uH.value; } }   // STAR SPARKLES: feed the shared twinkle shader the time and the viewport height (for distance-sized points) — one update drives both skies' shells, and the menu backdrop's dimmed copy (menuSparkleMat) is fed the same clock alongside it
           dynResTick(dt);   // dynamic resolution: floats the render scale under the Options quality cap while playing
           if (mode !== 'play'){ shadowShowT += dt; if (shadowShowT > 1){ shadowShowT = 0; renderer.shadowMap.needsUpdate = true; } }   // LOAD PASS (frozen shadow maps): on the showcase, QI's idle animation is the only mover — re-bake his shadow once a second instead of every frame
 
